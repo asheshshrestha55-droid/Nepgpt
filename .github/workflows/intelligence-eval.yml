@@ -1,0 +1,33 @@
+name: NepGPT Live Intelligence Evaluation
+
+on:
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nepgpt-live-intelligence-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate-live-ai:
+    name: Evaluate live multilingual AI responses
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Evaluate live NepGPT responses
+        env:
+          NEPGPT_EVAL_URL: https://nepgpt.onrender.com
+          NEPGPT_EVAL_TIMEOUT_MS: '120000'
+        run: node apps/web/scripts/live-intelligence-eval.mjs
