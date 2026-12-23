@@ -6,6 +6,7 @@ import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
+import { answerPhotoWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
@@ -46,6 +47,9 @@ export default function Home() {
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(true);
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [offlineVisionReady, setOfflineVisionReady] = useState(false);
+  const [offlineVisionDownloading, setOfflineVisionDownloading] = useState(false);
+  const [offlineVisionProgress, setOfflineVisionProgress] = useState(0);
 
   useSpeechRecognitionEvent('start', () => { setIsListening(true); setVoiceError(''); });
   useSpeechRecognitionEvent('end', () => setIsListening(false));
@@ -101,6 +105,23 @@ export default function Home() {
   }
 
   useEffect(() => { if (token) void loadConversations(token); }, [token]);
+
+  useEffect(() => {
+    let active = true;
+    void getOfflineVisionModelStatus().then((status) => { if (active) setOfflineVisionReady(status.ready); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  async function installOfflineVisionModel() {
+    if (offlineVisionDownloading || offlineVisionReady) return;
+    setOfflineVisionDownloading(true); setOfflineVisionProgress(0); setError('');
+    try {
+      await downloadOfflineVisionModel((bytes) => setOfflineVisionProgress(Math.min(100, Math.round((bytes / 1_550_000_000) * 100))));
+      setOfflineVisionReady(true); setOfflineVisionProgress(100);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not download the offline vision model. Please try again.');
+    } finally { setOfflineVisionDownloading(false); }
+  }
 
   async function signIn() {
     if (!email.trim() || password.length < 8 || signingIn) return;
@@ -243,8 +264,19 @@ export default function Home() {
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     try {
       if (attachment) {
-        const recognizedText = await recognizePhotoOffline(attachment.uri);
-        const offlineReply = solveOfflinePhotoQuestion(recognizedText);
+        let offlineReply = '';
+        if (offlineVisionReady) {
+          try {
+            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, value);
+          } catch (visionError) {
+            const recognizedText = await recognizePhotoOffline(attachment.uri);
+            const basicAnswer = solveOfflinePhotoQuestion(recognizedText);
+            offlineReply = `${basicAnswer}\n\nAdvanced offline vision could not run on this phone: ${visionError instanceof Error ? visionError.message : 'unknown model error'}`;
+          }
+        } else {
+          const recognizedText = await recognizePhotoOffline(attachment.uri);
+          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor complex questions, install the advanced offline vision model below (${OFFLINE_VISION_MODEL_SIZE_LABEL}). It downloads once, then works without internet or AI credits.`;
+        }
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
         return;
@@ -321,6 +353,11 @@ export default function Home() {
           <Pressable onPress={signOut}><Text style={{ color: '#b9adff' }}>Sign out</Text></Pressable>
         </View>
         <View style={{ paddingVertical: 9 }}>
+          <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionReady || offlineVisionDownloading} style={{ padding: 11, borderRadius: 10, backgroundColor: offlineVisionReady ? '#173c32' : '#282348', borderWidth: 1, borderColor: offlineVisionReady ? '#2c8268' : '#51448e', marginBottom: 9 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{offlineVisionDownloading ? `Downloading offline AI model… ${offlineVisionProgress}%` : offlineVisionReady ? '✓ Advanced offline photo AI is ready' : `Enable advanced offline photo AI · ${OFFLINE_VISION_MODEL_SIZE_LABEL}`}</Text>
+            <Text style={{ color: '#c4cbe0', fontSize: 11, marginTop: 3 }}>{offlineVisionDownloading ? 'Keep NepGPT open until the download finishes.' : offlineVisionReady ? 'Complex photo questions run locally on your phone.' : 'One-time model download over the internet; afterwards photo analysis works offline.'}</Text>
+            {offlineVisionDownloading && <View style={{ height: 5, backgroundColor: '#111a2b', borderRadius: 4, marginTop: 8, overflow: 'hidden' }}><View style={{ height: 5, width: `${offlineVisionProgress}%`, backgroundColor: '#a99aff' }} /></View>}
+          </Pressable>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <Pressable onPress={newChat} style={{ padding: 9, backgroundColor: '#282348', borderRadius: 9, marginRight: 7 }}><Text style={{ color: '#fff' }}>+ New chat</Text></Pressable>
             {conversations.map(c => <Pressable key={c.id} onPress={()=>void openConversation(c.id)} style={{ padding: 9, backgroundColor: '#111a2b', borderRadius: 9, marginRight: 7, maxWidth: 180 }}><Text numberOfLines={1} style={{ color: '#c5cee0' }}>{c.title}</Text></Pressable>)}
@@ -379,7 +416,7 @@ export default function Home() {
             <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
           </Pressable>
         </View>
-        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Photo questions are read on this device. Offline OCR and basic maths solving do not use AI credits or upload the photo.</Text>
+        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Photo questions stay on this device. Advanced vision AI runs locally after its one-time model download; no AI API credits are used.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
