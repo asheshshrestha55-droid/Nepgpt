@@ -45,7 +45,8 @@ export async function POST(request: Request) {
       return Response.json({ error: 'Could not create a mobile access token.' }, { status: 502 });
     }
     return Response.json({
-      token: tokenData.token,\n      sessionCookie: cookie,
+      token: tokenData.token,
+      sessionCookie: cookie,
       user: signInData.user ? { name: signInData.user.name, email: signInData.user.email } : { email: email.trim() },
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
