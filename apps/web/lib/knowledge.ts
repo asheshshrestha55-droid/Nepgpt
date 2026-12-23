@@ -96,7 +96,7 @@ const DOCUMENTS: KnowledgeDocument[] = [
     id: 'nepali-script-and-vowels',
     title: 'Nepali language: Devanagari script and vowels',
     category: 'Nepal history and culture',
-    keywords: ['nepali', 'देवनागरी', 'नेपाली', 'स्वर', 'व्यञ्जन', 'मात्रा', 'vowel', 'matra', 'alphabet', 'pronunciation'],
+    keywords: ['nepali', 'देवनागरी', 'नेपाली', 'स्वर', 'व्यञ्जन', 'मात्रा', 'vowel', 'matra', 'alphabet', 'pronunciation', 'swor', 'swar', 'byanjan', 'vyanjan', 'barakhari', 'akshar', 'nepali alphabet'],
     content: 'Nepali is commonly written in the Devanagari script. A traditional school-level list of independent vowels is अ, आ, इ, ई, उ, ऊ, ऋ, ए, ऐ, ओ, औ; teaching traditions and descriptions may vary in how they classify additional signs. A vowel written independently is not the same as its dependent vowel sign (matra) attached to a consonant. Examples: क + ा = का, क + ि = कि, क + ी = की, क + ु = कु, क + ू = कू, क + े = के, क + ै = कै, क + ो = को, क + ौ = कौ. The short-i sign ि is written before the consonant visually but pronounced after it. Teach the written form and pronunciation separately, and use real, checked Nepali words in examples.',
   },
   {
