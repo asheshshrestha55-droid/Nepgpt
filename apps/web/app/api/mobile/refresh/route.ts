@@ -10,15 +10,15 @@ export async function POST(request: Request) {
   const baseUrl = process.env.NEON_AUTH_BASE_URL;
   if (!baseUrl) return Response.json({ error: 'Authentication is not configured.' }, { status: 503 });
   try {
-    const response = await fetch(`${baseUrl}/token`, {
+    const response = await fetch(`${baseUrl}/get-session`, {
       headers: { Cookie: cookie, Origin: 'https://nepgpt.onrender.com' },
       cache: 'no-store',
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || typeof data.token !== 'string') {
+    const token = response.headers.get('set-auth-jwt');
+    if (!response.ok || !token) {
       return Response.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
     }
-    return Response.json({ token: data.token }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ token }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return Response.json({ error: 'Could not refresh your session.' }, { status: 503 });
   }
