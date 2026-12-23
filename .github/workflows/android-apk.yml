@@ -84,6 +84,7 @@ jobs:
         run: |
           node -p "'Expo ' + require('expo/package.json').version"
           node -p "'Autolinking ' + require('expo-modules-autolinking/package.json').version"
+          npm ls expo-modules-core expo-modules-autolinking expo-constants --depth=2
           echo '--- settings.gradle ---'
           cat android/settings.gradle
           echo '--- Expo Gradle plugin resolution ---'
