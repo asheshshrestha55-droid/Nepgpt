@@ -54,6 +54,31 @@ jobs:
           EXPO_PUBLIC_API_URL: https://nepgpt.onrender.com
         run: npx expo prebuild --platform android --non-interactive
 
+      - name: Configure Expo project root for Android autolinking
+        working-directory: apps/mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle")
+          content = settings.read_text()
+          marker = '''plugins {
+            id("com.facebook.react.settings")
+            id("expo-autolinking-settings")
+          }
+          '''
+          configuration = '''
+          expoAutolinking {
+            projectRoot = new File(rootDir, "..")
+          }
+          '''
+          if "projectRoot = new File(rootDir, \"..\")" not in content:
+              if marker not in content:
+                  raise SystemExit("Expected Expo SDK 53 settings.gradle plugin block was not found")
+              content = content.replace(marker, marker + configuration, 1)
+              settings.write_text(content)
+          PY
+
       - name: Inspect generated Expo Android autolinking
         working-directory: apps/mobile
         run: |
