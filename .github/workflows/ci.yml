@@ -95,6 +95,9 @@ jobs:
       - name: Test evidence-grounded answer policy
         run: node apps/web/scripts/answer-policy-test.mjs
 
+      - name: Test image input validation and vision routing
+        run: node apps/web/scripts/image-input-test.mjs
+
       - name: Test knowledge search ranking
         run: node --experimental-strip-types apps/web/scripts/knowledge-search-test.mjs
 
