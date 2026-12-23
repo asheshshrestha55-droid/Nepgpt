@@ -11,6 +11,22 @@ async function checkHealth() {
   console.log('PASS health endpoint');
 }
 
+
+async function checkAccountRoutes() {
+  for (const path of ['/auth/sign-up', '/auth/sign-in']) {
+    const response = await fetch(`${baseUrl}${path}`);
+    assert.equal(response.status, 200, `${path} should be available to new and returning users`);
+  }
+
+  const [conversations, adminAccounts] = await Promise.all([
+    fetch(`${baseUrl}/api/conversations`),
+    fetch(`${baseUrl}/api/admin/accounts`),
+  ]);
+  assert.equal(conversations.status, 401, 'conversation history must require a signed-in account');
+  assert.equal(adminAccounts.status, 401, 'admin account list must require a signed-in admin');
+  console.log('PASS sign-up/sign-in pages and private account API protection');
+}
+
 async function checkTrainingProtection() {
   const requests = [
     fetch(`${baseUrl}/api/training`),
@@ -110,6 +126,7 @@ async function checkChatValidation() {
 }
 
 await checkHealth();
+await checkAccountRoutes();
 await checkKnowledgeCatalog();
 await checkTrainingProtection();
 await checkChatValidation();
