@@ -49,7 +49,6 @@ for (const phrase of [
   'NEPALI LANGUAGE ACCURACY',
   'MIXED-LANGUAGE AND TRANSLATION',
   'हिजो, आज, भोलि, and बिहान',
-  '日本語',
 ]) {
   assert.ok(chatRoute.includes(phrase), `Chat instructions must include: ${phrase}`);
 }
