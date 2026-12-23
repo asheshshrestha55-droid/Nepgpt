@@ -44,7 +44,7 @@ jobs:
           title="NepGPT uptime monitor detected an outage"
           existing=$(gh issue list --repo "$REPOSITORY" --state open --limit 100 --json number,title | jq -r --arg title "$title" '.[] | select(.title == $title) | .number' | head -n 1)
           if [ -z "$existing" ]; then
-            gh issue create --repo "$REPOSITORY" --title "$title" --label "bug" --body "The scheduled uptime check could not reach https://nepgpt.onrender.com/api/health after three attempts.
+            gh issue create --repo "$REPOSITORY" --title "$title" --body "The scheduled uptime check could not reach https://nepgpt.onrender.com/api/health after three attempts.
 
           Check run: $RUN_URL
 
