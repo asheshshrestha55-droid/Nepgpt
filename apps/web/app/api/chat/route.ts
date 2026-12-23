@@ -43,17 +43,31 @@ Be conversational and structured. Prefer direct answers, useful examples, and co
 const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
 const MODEL_TIMEOUT_MS = 50_000;
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('knowledge_lookup_timeout')), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function buildKnowledgeContext(query: string): Promise<string> {
   const startedAt = Date.now();
   const starterContext = formatKnowledgeContext(query);
   let storedContext = '';
   try {
-    const documents = await Promise.race([
+    const documents = await withTimeout(
       searchStoredKnowledge(query, 4),
-      new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error('knowledge_lookup_timeout')), KNOWLEDGE_LOOKUP_TIMEOUT_MS);
-      }),
-    ]);
+      KNOWLEDGE_LOOKUP_TIMEOUT_MS,
+    );
     storedContext = formatStoredKnowledgeContext(documents);
   } catch (error) {
     const reason = error instanceof Error && error.message === 'knowledge_lookup_timeout'
