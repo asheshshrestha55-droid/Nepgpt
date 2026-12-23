@@ -57,6 +57,13 @@
             "deploymentTarget": "15.5"
           }
         }
+      ],
+      [
+        "llama.rn",
+        {
+          "forceCxx20": true,
+          "enableOpenCL": false
+        }
       ]
     ],
     "extra": {
