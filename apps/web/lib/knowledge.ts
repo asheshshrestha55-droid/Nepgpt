@@ -159,7 +159,7 @@ const DOCUMENTS: KnowledgeDocument[] = [
     id: 'hindi-language-foundations',
     title: 'Hindi language: Devanagari, grammar, and respectful usage',
     category: 'Education and science',
-    keywords: ['Hindi', 'हिंदी', 'हिन्दी', 'हिंदी व्याकरण', 'देवनागरी', 'मात्रा', 'स्वर', 'व्यंजन', 'हिंदी भाषा', 'हिन्दुस्तानी', 'हिंदी सीखें'],
+    keywords: ['Hindi', 'हिंदी', 'हिन्दी', 'हिंदी व्याकरण', 'हिंदी भाषा', 'हिन्दुस्तानी', 'हिंदी सीखें'],
     content: 'Standard Hindi is commonly written in Devanagari. The script combines consonants, independent vowels, dependent vowel signs (matras), and conjunct consonants; the visible position of a matra does not always match its spoken order, as with ि in कि. Hindi clauses commonly use subject–object–verb order and postpositions follow the noun phrase they relate to. Nouns and many adjectives show grammatical gender and number agreement; verb forms can reflect gender, number, tense, aspect, and politeness. तू, तुम, and आप differ in familiarity and respect, and आप generally takes respectful agreement. Hindi vocabulary and pronunciation vary by region and register, and everyday speech may include Urdu or English vocabulary. For translation, preserve register and gender/number cues where context supplies them; do not infer a speaker’s identity or relationship without evidence. Distinguish standard Hindi from related regional languages rather than treating all North Indian speech as Hindi.',
   },
   {
