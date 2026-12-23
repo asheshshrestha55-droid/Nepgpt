@@ -1,5 +1,5 @@
 import { initLlama } from 'llama.rn';
-import * as FileSystem from 'expo-file-system/legacy';
+import * as FileSystem from 'expo-file-system';
 
 const MODEL_DIRECTORY = `${FileSystem.documentDirectory}offline-models/qwen3-vl-2b/`;
 const MODEL_FILE = 'Qwen3VL-2B-Instruct-Q4_K_M.gguf';
