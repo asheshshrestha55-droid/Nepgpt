@@ -37,6 +37,9 @@ jobs:
         working-directory: apps/mobile
         run: npx --yes expo-doctor
 
+      - name: Validate Android build profiles and backend configuration
+        run: node apps/mobile/scripts/eas-config-test.mjs
+
   web-build-and-smoke-test:
     name: Build and smoke-test web app
     runs-on: ubuntu-latest
