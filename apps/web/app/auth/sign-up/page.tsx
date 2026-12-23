@@ -20,7 +20,8 @@ export default function SignUpPage() {
     event.preventDefault();
     setBusy(true); setError(''); setMessage('');
     try {
-      await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
+      const result = await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
+      if (result.error) throw new Error(result.error.message || 'Unable to create account.');
       setVerificationPending(true);
       setMessage('We sent a 6-digit verification code to your email address.');
     } catch (cause) {
@@ -31,7 +32,8 @@ export default function SignUpPage() {
   async function verify(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() });
+      const result = await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() });
+      if (result.error) throw new Error(result.error.message || 'Verification failed.');
       router.replace('/auth/sign-in');
       router.refresh();
     } catch (cause) {
