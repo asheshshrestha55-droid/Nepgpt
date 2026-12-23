@@ -232,7 +232,7 @@ const report = {
   })),
 };
 
-console.log(`\\nNepGPT intelligence score: ${scorePercent}% (${passedChecks}/${totalChecks} checks); ${passedScenarios}/${cases.length} scenarios passed.`);
+console.log(`\nNepGPT intelligence score: ${scorePercent}% (${passedChecks}/${totalChecks} checks); ${passedScenarios}/${cases.length} scenarios passed.`);
 for (const category of categoryScores) {
   console.log(`  ${category.category}: ${category.scorePercent}% (${category.scenariosPassed}/${category.scenarioCount} scenarios)`);
 }
@@ -240,7 +240,7 @@ for (const category of categoryScores) {
 if (process.env.GITHUB_STEP_SUMMARY || process.env.NEPGPT_EVAL_JSON) {
   const fs = await import('node:fs/promises');
   if (process.env.NEPGPT_EVAL_JSON) {
-    await fs.writeFile(process.env.NEPGPT_EVAL_JSON, JSON.stringify(report, null, 2) + '\\n');
+    await fs.writeFile(process.env.NEPGPT_EVAL_JSON, JSON.stringify(report, null, 2) + '\n');
     console.log(`Wrote machine-readable scorecard to ${process.env.NEPGPT_EVAL_JSON}`);
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -259,7 +259,7 @@ if (process.env.GITHUB_STEP_SUMMARY || process.env.NEPGPT_EVAL_JSON) {
       '',
       'These lightweight checks measure selected response behaviors, not overall intelligence or factual correctness. Scores are comparable only when the same scenarios and evaluation rules are used.',
     ];
-    await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
+    await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
   }
 }
 assert.equal(passedScenarios, cases.length, 'NepGPT intelligence evaluation did not pass all scenarios.');
