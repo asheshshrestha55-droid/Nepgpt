@@ -295,7 +295,7 @@ export default function Home() {
         setBusyLabel('NepGPT is thinking…');
   
       }
-      if (attachment && chatMode === 'offline') {      if (attachment && chatMode === 'offline') {
+      if (attachment && chatMode === 'offline') {
         let offlineReply = '';
         if (offlineVisionReady) {
           try {
