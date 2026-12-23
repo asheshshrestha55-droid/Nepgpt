@@ -46,21 +46,44 @@ async function checkKnowledgeCatalog() {
 }
 
 async function checkChatValidation() {
-  const response = await fetch(`${baseUrl}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [] }),
-  });
+  const cases = [
+    {
+      name: 'malformed JSON',
+      body: '{"messages":',
+      expectedStatus: 400,
+      expectedError: 'Request body must be valid JSON.',
+    },
+    {
+      name: 'non-object JSON',
+      body: JSON.stringify(['not', 'an', 'object']),
+      expectedStatus: 400,
+      expectedError: 'Request body must be a JSON object.',
+    },
+    {
+      name: 'empty messages',
+      body: JSON.stringify({ messages: [] }),
+      expectedStatus: 400,
+      expectedError: 'Send between 1 and 40 messages.',
+    },
+    {
+      name: 'oversized request',
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(260 * 1024) }] }),
+      expectedStatus: 413,
+      expectedError: 'Request is too large. Please shorten the conversation and try again.',
+    },
+  ];
 
-  // The route checks server configuration before validating the request body.
-  // Both outcomes are safe and expected in CI, where Groq credentials are not required.
-  assert.ok(
-    response.status === 400 || response.status === 503,
-    `chat endpoint should reject an empty message list or report missing server configuration; got ${response.status}`,
-  );
-  const body = await response.json();
-  assert.equal(typeof body.error, 'string', 'rejected chat request should return a readable error');
-  console.log(`PASS chat rejects empty/unconfigured request (HTTP ${response.status})`);
+  for (const testCase of cases) {
+    const response = await fetch(`${baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: testCase.body,
+    });
+    assert.equal(response.status, testCase.expectedStatus, `${testCase.name} should return HTTP ${testCase.expectedStatus}`);
+    const body = await response.json();
+    assert.equal(body.error, testCase.expectedError, `${testCase.name} should return a safe validation message`);
+  }
+  console.log('PASS chat rejects malformed, non-object, empty, and oversized requests');
 }
 
 await checkHealth();
