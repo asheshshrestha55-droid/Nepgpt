@@ -44,6 +44,35 @@ const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
 const MODEL_TIMEOUT_MS = 50_000;
 const MAX_REQUEST_BYTES = 256 * 1024;
 
+async function readRequestBodyLimited(request: Request): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(body);
+}
+
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('knowledge_lookup_timeout')), timeoutMs);
@@ -89,13 +118,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    let rawBody: string;
+    let rawBody: string | null;
     try {
-      rawBody = await request.text();
+      rawBody = await readRequestBodyLimited(request);
     } catch {
       return Response.json({ error: 'Request body could not be read.' }, { status: 400 });
     }
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+    if (rawBody === null) {
       return Response.json({ error: 'Request is too large. Please shorten the conversation and try again.' }, { status: 413 });
     }
 
