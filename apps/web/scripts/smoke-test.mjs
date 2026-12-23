@@ -64,6 +64,7 @@ async function checkChatValidation() {
 }
 
 await checkHealth();
+await checkKnowledgeCatalog();
 await checkTrainingProtection();
 await checkChatValidation();
 console.log('All NepGPT API smoke tests passed.');
