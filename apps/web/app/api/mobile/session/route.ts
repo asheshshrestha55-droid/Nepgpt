@@ -36,16 +36,16 @@ export async function POST(request: Request) {
       : [signIn.headers.get('set-cookie') || ''];
     const cookie = setCookies.map(value => value.split(';')[0]).filter(Boolean).join('; ');
     if (!cookie) return Response.json({ error: 'Could not establish a secure mobile session.' }, { status: 502 });
-    const tokenResponse = await fetch(`${baseUrl}/token`, {
+    const sessionResponse = await fetch(`${baseUrl}/get-session`, {
       headers: { Cookie: cookie, Origin: origin },
       cache: 'no-store',
     });
-    const tokenData = await tokenResponse.json().catch(() => ({}));
-    if (!tokenResponse.ok || typeof tokenData.token !== 'string') {
+    const token = sessionResponse.headers.get('set-auth-jwt');
+    if (!sessionResponse.ok || !token) {
       return Response.json({ error: 'Could not create a mobile access token.' }, { status: 502 });
     }
     return Response.json({
-      token: tokenData.token,
+      token,
       sessionCookie: cookie,
       user: signInData.user ? { name: signInData.user.name, email: signInData.user.email } : { email: email.trim() },
     }, { headers: { 'Cache-Control': 'no-store' } });
