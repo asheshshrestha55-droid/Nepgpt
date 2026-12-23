@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-// Deterministic regression checks for the reviewed Nepali training pack.
+// Deterministic regression checks for the reviewed Nepali training pack and
+// the Nepali-specific instructions sent to the language model.
 // These tests do not call Groq or require API/database secrets.
 const trainingRoute = await readFile(new URL('../app/api/training/route.ts', import.meta.url), 'utf8');
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
@@ -27,6 +28,23 @@ for (const phrase of forbidden) {
   assert.ok(trainingRoute.includes(phrase), `The pack should explicitly guard against: ${phrase}`);
 }
 
+// Check that model instructions explicitly address the mistakes seen in
+// actual NepGPT answers: missing vowels, incorrect matras, and Hindi mixing.
+const promptRequirements = [
+  'NEPALI LANGUAGE ACCURACY',
+  'अ, आ, इ, ई, उ, ऊ, ऋ, ए, ऐ, ओ, औ',
+  'क + आ = का',
+  'क + ई = की',
+  'क + उ = कु',
+  'क + ऊ = कू',
+  'हिजो, आज, भोलि, and बिहान',
+  'कल or nonstandard mixtures such as सकाळमा',
+  'पढेँ',
+];
+for (const phrase of promptRequirements) {
+  assert.ok(chatRoute.includes(phrase), `NepGPT system prompt must include: ${phrase}`);
+}
+
 // Ensure the fixed pack is the only content auto-approved by the installer;
 // ordinary user-submitted training documents must remain pending review.
 assert.match(trainingRoute, /body\.action === 'install_nepali_accuracy_pack'/);
@@ -37,4 +55,4 @@ assert.match(trainingRoute, /\$\{nepaliAccuracyPack\.content\}.*'approved'/s);
 assert.match(chatRoute, /searchStoredKnowledge\(query, 4\)/);
 assert.match(chatRoute, /formatStoredKnowledgeContext\(documents\)/);
 
-console.log('PASS Nepali accuracy pack vocabulary, vowels, matras, tense examples, approval safety, and chat retrieval wiring');
+console.log('PASS Nepali training content, model language guidance, approval safety, and chat retrieval wiring');
