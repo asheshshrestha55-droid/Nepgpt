@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { createOpenAI } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { formatKnowledgeContext } from '../../../lib/knowledge';
+import { searchStoredKnowledge } from '../../../lib/db';
 
 export const runtime = 'nodejs';
 
