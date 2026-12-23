@@ -42,6 +42,7 @@ Be conversational and structured. Prefer direct answers, useful examples, and co
 
 const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
 const MODEL_TIMEOUT_MS = 50_000;
+const MAX_REQUEST_BYTES = 256 * 1024;
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -82,13 +83,23 @@ async function buildKnowledgeContext(query: string): Promise<string> {
 }
 
 export async function POST(request: NextRequest) {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return Response.json({ error: 'Request is too large. Please shorten the conversation and try again.' }, { status: 413 });
   }
+
   try {
-    const body = await request.json();
-    const messages = Array.isArray(body.messages) ? body.messages : [];
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return Response.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
+    }
+    const payload = body as { messages?: unknown; stream?: unknown };
+    const messages = Array.isArray(payload.messages) ? payload.messages : [];
     if (!messages.length || messages.length > 40) return Response.json({ error: 'Send between 1 and 40 messages.' }, { status: 400 });
     const safeMessages = messages
       .filter((message: any) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content.trim().length > 0)
@@ -112,7 +123,7 @@ export async function POST(request: NextRequest) {
         });
       },
     });
-    if (body.stream === false) {
+    if (payload.stream === false) {
       const message = await result.text;
       console.info('[chat] non-stream response completed', {
         durationMs: Date.now() - modelStartedAt,
