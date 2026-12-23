@@ -9,6 +9,7 @@ const cases = [
   { query: 'protect passwords and API keys', expected: 'cybersecurity-and-privacy-basics' },
   { query: 'English grammar and punctuation', expected: 'english-grammar-and-writing' },
   { query: 'debugging and regression testing', expected: 'software-testing-and-debugging' },
+  { query: 'nepali maatra ra swar', expected: 'nepali-script-and-vowels' },
 ];
 
 for (const testCase of cases) {
@@ -22,6 +23,8 @@ for (const testCase of cases) {
 }
 
 assert.deepEqual(searchKnowledge('   '), []);
+assert.deepEqual(searchKnowledge('a'), [], 'single-letter Latin noise should not match every document');
+assert.ok(searchKnowledge('अ').some((doc) => doc.id === 'nepali-script-and-vowels'), 'single-character Devanagari queries must remain searchable');
 assert.equal(searchKnowledge('Nepali matra', 1).length, 1);
 assert.equal(searchKnowledge('Nepali matra', 0).length, 0);
 
