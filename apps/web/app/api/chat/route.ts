@@ -89,9 +89,19 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    let rawBody: string;
+    try {
+      rawBody = await request.text();
+    } catch {
+      return Response.json({ error: 'Request body could not be read.' }, { status: 400 });
+    }
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+      return Response.json({ error: 'Request is too large. Please shorten the conversation and try again.' }, { status: 413 });
+    }
+
     let body: unknown;
     try {
-      body = await request.json();
+      body = JSON.parse(rawBody);
     } catch {
       return Response.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
     }
