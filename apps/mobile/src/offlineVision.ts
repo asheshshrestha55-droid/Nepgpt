@@ -73,13 +73,11 @@ async function getVisionContext(): Promise<LocalLlamaContext> {
   const context = await initLlama({ model: files.model, n_ctx: 4096, n_batch: 512, n_gpu_layers: 0, ctx_shift: false });
   const initialized = await context.initMultimodal({ path: files.projector, use_gpu: false });
   if (!initialized || !(await context.isMultimodalEnabled())) {
-    await context.release();
     throw new Error('This phone could not initialize the offline image-understanding model.');
   }
   const support = await context.getMultimodalSupport();
   if (!support.vision) {
     await context.releaseMultimodal();
-    await context.release();
     throw new Error('The installed offline model does not expose image understanding on this device.');
   }
   activeContext = context;
