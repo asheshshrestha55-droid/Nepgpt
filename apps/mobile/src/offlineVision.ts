@@ -102,4 +102,21 @@ export async function answerPhotoWithOfflineVision(imageUri: string, question: s
   return `${answer}\n\n— Answered locally on this device; no AI API credits used.`;
 }
 
+
+export async function answerTextWithOfflineVision(question: string): Promise<string> {
+  const context = await getVisionContext();
+  const result = await context.completion({
+    messages: [
+      { role: 'system', content: 'You are NepGPT, an accurate assistant running fully offline on the user’s phone. Answer clearly and carefully. For maths and science, show the steps and check the result. If uncertain, say so. Answer in the same language as the user when possible, preserving Nepali, Hindi, English and Japanese scripts.' },
+      { role: 'user', content: question.trim() },
+    ],
+    n_predict: 768,
+    temperature: 0.2,
+    top_p: 0.85,
+  });
+  const answer = result.text?.trim();
+  if (!answer) throw new Error('The offline model did not return an answer. Try a shorter question.');
+  return `${answer}\n\n— Answered locally on this device; no AI API credits used.`;
+}
+
 export const OFFLINE_VISION_MODEL_SIZE_LABEL = 'about 1.6 GB';
