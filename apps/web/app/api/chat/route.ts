@@ -105,6 +105,10 @@ export async function POST(request: NextRequest) {
       .filter((message: any) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content.trim().length > 0)
       .map((message: any) => ({ role: message.role, content: message.content.slice(0, 12000) }));
     if (!safeMessages.length) return Response.json({ error: 'No valid messages provided.' }, { status: 400 });
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey) {
+      return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });
+    }
     const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
     const knowledgeContext = lastUserMessage ? await buildKnowledgeContext(lastUserMessage.content) : '';
     const system = knowledgeContext ? `${SYSTEM_PROMPT}\n\n${knowledgeContext}` : SYSTEM_PROMPT;
