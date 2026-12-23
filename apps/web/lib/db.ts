@@ -14,11 +14,11 @@ export function getDatabase() {
  */
 export function buildKnowledgeSearchTerms(query: string): string[] {
   const normalized = query.normalize('NFKC').toLocaleLowerCase();
-  const parts = normalized.match(/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]+|[\\p{L}\\p{N}]+/gu) ?? [];
+  const parts = normalized.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|[\p{L}\p{N}]+/gu) ?? [];
   const terms = new Set<string>();
 
   for (const part of parts) {
-    if (/^[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]+$/u.test(part)) {
+    if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+$/u.test(part)) {
       if (part.length <= 2) terms.add(part);
       else {
         for (let index = 0; index < part.length - 1; index += 1) {
@@ -50,9 +50,9 @@ export async function searchStoredKnowledge(query: string, limit = 4) {
         OR EXISTS (
           SELECT 1
           FROM unnest(${searchTerms}::text[]) AS search_term
-          WHERE position(
-            lower(search_term),
-            lower(coalesce(title, '') || ' ' || coalesce(category, '') || ' ' || coalesce(content, ''))
+          WHERE strpos(
+            lower(coalesce(title, '') || ' ' || coalesce(category, '') || ' ' || coalesce(content, '')),
+            lower(search_term)
           ) > 0
         )
       )
@@ -64,17 +64,16 @@ export async function searchStoredKnowledge(query: string, limit = 4) {
       (
         SELECT count(*)
         FROM unnest(${searchTerms}::text[]) AS search_term
-        WHERE position(
-          lower(search_term),
-          lower(coalesce(title, '') || ' ' || coalesce(category, '') || ' ' || coalesce(content, ''))
+        WHERE strpos(
+          lower(coalesce(title, '') || ' ' || coalesce(category, '') || ' ' || coalesce(content, '')),
+          lower(search_term)
         ) > 0
       ) DESC
     LIMIT ${safeLimit}
   `;
-}
 
 export function isTrainingAuthorized(request: Request) {
   const expected = process.env.NEPGPT_ADMIN_TOKEN;
   const supplied = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
-  return Boolean(expected && supplied && supplied === expected);
+  return Boolean(expected && supplied && expected === supplied);
 }
