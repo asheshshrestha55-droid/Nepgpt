@@ -33,6 +33,8 @@ Information is used to:
 
 To generate an answer, the text you submit is sent from NepGPT's server to its configured AI model provider, currently Groq. Do not submit passwords, payment-card details, government identifiers or other information you do not want processed by an AI service.
 
+When you attach a photo, NepGPT compresses it on your device and sends the image to the configured Groq vision model to interpret the image and answer your request. NepGPT does not save the image file in conversation history; it saves the accompanying text (if any) and an image-attached marker with the AI response. The AI provider processes the image under its own applicable terms and privacy practices. Avoid uploading sensitive documents, identity cards, financial records or images of other people unless you have an appropriate reason and permission.
+
 NepGPT also relies on infrastructure providers for hosting, database, authentication and app distribution, which may include Render, Neon and Expo. These providers process information as needed to provide their services and under their applicable terms and privacy notices. Confirm the current provider list and contractual terms before publication.
 
 ## 5. Sharing
