@@ -7,6 +7,7 @@ import { formatKnowledgeContext } from '../../../lib/knowledge';
 import { searchStoredKnowledge } from '../../../lib/db';
 import { formatStoredKnowledgeContext } from '../../../lib/knowledge-context.mjs';
 import { consumeChatRateLimit } from '../../../lib/chat-rate-limit';
+import { EVIDENCE_GROUNDED_ANSWER_POLICY } from '../../../lib/answer-policy.mjs';
 
 export const runtime = 'nodejs';
 const MODEL_ID = 'openai/gpt-oss-20b';
@@ -168,7 +169,7 @@ export async function POST(request: NextRequest) {
     const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
     if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
     const knowledgeContext = await buildKnowledgeContext(lastUserMessage.content);
-    const system = knowledgeContext ? `${SYSTEM_PROMPT}\n\n${knowledgeContext}` : SYSTEM_PROMPT;
+    const system = [SYSTEM_PROMPT, EVIDENCE_GROUNDED_ANSWER_POLICY, knowledgeContext].filter(Boolean).join('\n\n');
     const groq = createOpenAI({ apiKey, baseURL: 'https://api.groq.com/openai/v1' });
     const modelStartedAt = Date.now();
     const result = streamText({
