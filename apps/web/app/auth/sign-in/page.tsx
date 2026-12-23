@@ -16,7 +16,8 @@ export default function SignInPage() {
     event.preventDefault();
     setBusy(true); setError('');
     try {
-      await authClient.signIn.email({ email: email.trim(), password });
+      const result = await authClient.signIn.email({ email: email.trim(), password });
+      if (result.error) throw new Error(result.error.message || 'Unable to sign in.');
       router.replace('/');
       router.refresh();
     } catch (cause) {
