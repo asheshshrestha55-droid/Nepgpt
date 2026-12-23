@@ -8,9 +8,9 @@ import { buildKnowledgeSearchTerms } from '../lib/db.ts';
 // generation quality and never calls Groq or another external AI service.
 const mandatoryLanguages = [
   { code: 'ne', name: 'Nepali', query: 'देवनागरी स्वर र मात्रा', expected: 'nepali-script-and-vowels', script: 'अ, आ, इ, ई, उ, ऊ, ऋ, ए, ऐ, ओ, औ' },
-  { code: 'hi', name: 'Hindi', query: 'हिंदी व्याकरण और देवनागरी', expected: 'hindi-language-foundations', script: 'हिंदी' },
+  { code: 'hi', name: 'Hindi', query: 'हिंदी व्याकरण और देवनागरी', expected: 'hindi-language-foundations', script: 'नमस्ते' },
   { code: 'en', name: 'English', query: 'English grammar and punctuation', expected: 'english-grammar-and-writing', script: 'English' },
-  { code: 'ja', name: 'Japanese', query: '日本語の文法と助詞を学びたい', expected: 'japanese-language-foundations', script: '日本語' },
+  { code: 'ja', name: 'Japanese', query: '日本語の文法と助詞を学びたい', expected: 'japanese-language-foundations', script: 'ひらがな' },
 ];
 
 const configured = new Map(NEPGPT_LANGUAGES.map(({ code, name }) => [code, name]));
