@@ -104,19 +104,35 @@ export default function Home() {
     try {
       const accessToken = await refreshAccessToken();
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
-      const response = await fetch(`${API_URL}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ messages: nextMessages.map(({ role, content }) => ({ role, content })), stream: false, conversationId }),
-      });
-      const data = await response.json();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 65_000);
+      let response: Response;
+      let data: any;
+      try {
+        response = await fetch(`${API_URL}/api/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+            Connection: 'close',
+          },
+          body: JSON.stringify({ messages: nextMessages.map(({ role, content }) => ({ role, content })), stream: false, conversationId }),
+          signal: controller.signal,
+        });
+        data = await response.json().catch(() => ({}));
+      } finally {
+        clearTimeout(timeout);
+      }
       if (response.status === 401) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       if (!response.ok) throw new Error(data.error || 'NepGPT could not answer. Please try again.');
       if (data.conversationId) setConversationId(data.conversationId);
       setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: data.message }]);
       void loadConversations(token);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Connection failed. Please try again.');
+      const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout/i.test(err.message));
+      setError(timedOut
+        ? 'NepGPT took too long to respond. Please check your internet and try again.'
+        : err instanceof Error ? err.message : 'Connection failed. Please try again.');
     } finally { setBusy(false); }
   }
 
