@@ -100,7 +100,7 @@ async function checkChatValidation() {
     assert.equal(body.error, testCase.expectedError, `${testCase.name} should return a safe validation message`);
   }
   const chunkedBody = JSON.stringify({
-    messages: [{ role: 'user', content: 'x'.repeat(260 * 1024) }],
+    messages: [{ role: 'user', content: 'x'.repeat(5 * 1024 * 1024 + 1024) }],
   });
   const chunkedResponse = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
