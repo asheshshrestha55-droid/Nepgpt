@@ -31,4 +31,4 @@ assert.ok(app.includes('Photo ready'), 'selected photo preview must be shown');
 assert.ok(app.includes('item.imageUri'), 'selected photo should remain visible in the current conversation');
 assert.ok(app.includes('setAttachment(null)'), 'users must be able to remove or clear the selected photo');
 
-console.log('PASS mobile photo picker, local OCR, offline solver wiring, and no photo upload');
+console.log('PASS mobile photo picker, local OCR, offline arithmetic and vision-model wiring, and no photo upload');
