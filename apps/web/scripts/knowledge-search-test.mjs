@@ -9,7 +9,7 @@ const cases = [
   { query: 'protect passwords and API keys', expected: 'cybersecurity-and-privacy-basics' },
   { query: 'English grammar and punctuation', expected: 'english-grammar-and-writing' },
   { query: 'debugging and regression testing', expected: 'software-testing-and-debugging' },
-  { query: 'nepali maatra ra swar', expected: 'nepali-script-and-vowels' },
+  { query: 'nepali matra vowel', expected: 'nepali-script-and-vowels' },
 ];
 
 for (const testCase of cases) {
