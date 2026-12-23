@@ -91,7 +91,9 @@ async function checkChatValidation() {
     headers: { 'Content-Type': 'application/json' },
     body: new ReadableStream({
       start(controller) {
-        controller.enqueue(new TextEncoder().encode(chunkedBody));
+        const bytes = new TextEncoder().encode(chunkedBody);
+        controller.enqueue(bytes.slice(0, 200 * 1024));
+        controller.enqueue(bytes.slice(200 * 1024));
         controller.close();
       },
     }),
