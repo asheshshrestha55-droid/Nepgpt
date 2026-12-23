@@ -12,6 +12,7 @@ const primary: React.CSSProperties = { background: '#172033', color: 'white', bo
 
 export default function TrainingPage() {
   const [token, setToken] = useState('');
+  const [isConnected, setIsConnected] = useState(false);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState(categories[0]);
@@ -32,14 +33,16 @@ export default function TrainingPage() {
         sessionStorage.removeItem('nepgpt-training-token');
         setToken('');
         setDocs([]);
+        setIsConnected(false);
         setNotice('Your saved admin token is no longer valid. Enter the current token to reconnect.');
         return;
       }
       if (!r.ok) throw new Error(data.error || 'Could not connect.');
       setDocs(data.documents || []);
+      setIsConnected(true);
       sessionStorage.setItem('nepgpt-training-token', key);
       setNotice('Connected. Only approved documents are used in NepGPT answers.');
-    } catch (e) { setNotice(e instanceof Error ? e.message : 'Connection failed.'); }
+    } catch (e) { setIsConnected(false); setNotice(e instanceof Error ? e.message : 'Connection failed.'); }
     finally { setBusy(false); }
   }
 
@@ -72,7 +75,7 @@ export default function TrainingPage() {
     finally { setBusy(false); }
   }
 
-  function disconnect() { sessionStorage.removeItem('nepgpt-training-token'); setToken(''); setDocs([]); setNotice('Disconnected.'); }
+  function disconnect() { sessionStorage.removeItem('nepgpt-training-token'); setToken(''); setDocs([]); setIsConnected(false); setNotice('Disconnected.'); }
 
   async function connect() {
     const key = token.trim();
@@ -85,10 +88,10 @@ export default function TrainingPage() {
       <Link href="/" style={{ color: '#52617a', textDecoration: 'none' }}>← Back to NepGPT</Link>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', margin: '22px 0' }}>
         <div><small style={{ letterSpacing: 2, color: '#64748b', fontWeight: 700 }}>NEPGPT ADMIN</small><h1 style={{ fontSize: 32, margin: '5px 0' }}>Training Studio</h1><p style={{ color: '#64748b', margin: 0 }}>Build a reviewed knowledge library for better answers.</p></div>
-        {token && <button style={primary} onClick={disconnect}>Disconnect</button>}
+        {isConnected && <button style={primary} onClick={disconnect}>Disconnect</button>}
       </header>
 
-      {!token ? <section style={panel}>
+      {!isConnected ? <section style={panel}>
         <h2>Admin access</h2><p style={{ color: '#64748b' }}>Enter the training token you will add to Render. It stays in this browser session only.</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <input
