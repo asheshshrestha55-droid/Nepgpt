@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { searchKnowledge } from '../lib/knowledge.ts';
+
+// Retrieval regression checks use the real knowledge index and require no API keys.
+const cases = [
+  { query: 'Nepali matra and Devanagari vowels', expected: 'nepali-script-and-vowels' },
+  { query: 'देवनागरी स्वर र मात्रा', expected: 'nepali-script-and-vowels' },
+  { query: 'binary search algorithm complexity', expected: 'algorithms-and-data-structures' },
+  { query: 'protect passwords and API keys', expected: 'cybersecurity-and-privacy-basics' },
+  { query: 'English grammar and punctuation', expected: 'english-grammar-and-writing' },
+  { query: 'debugging and regression testing', expected: 'software-testing-and-debugging' },
+];
+
+for (const testCase of cases) {
+  const results = searchKnowledge(testCase.query);
+  assert.ok(results.length > 0, `Expected results for: ${testCase.query}`);
+  assert.equal(
+    results[0].id,
+    testCase.expected,
+    `Most relevant result for "${testCase.query}" should be ${testCase.expected}; got ${results[0].id}`,
+  );
+}
+
+assert.deepEqual(searchKnowledge('   '), []);
+assert.equal(searchKnowledge('Nepali matra', 1).length, 1);
+assert.equal(searchKnowledge('Nepali matra', 0).length, 0);
+
+console.log(`PASS knowledge search ranking for ${cases.length} multilingual and technical queries`);
