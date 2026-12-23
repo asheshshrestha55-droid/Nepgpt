@@ -4,8 +4,11 @@ import { readFile } from 'node:fs/promises';
 const easConfig = JSON.parse(await readFile(new URL('../eas.json', import.meta.url), 'utf8'));
 const appConfig = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8'));
 const appSource = await readFile(new URL('../app/index.tsx', import.meta.url), 'utf8');
+const mobilePackage = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+await readFile(new URL('../../../package-lock.json', import.meta.url), 'utf8');
 
 assert.equal(easConfig.cli.appVersionSource, 'remote');
+assert.equal(mobilePackage.dependencies['react-native-safe-area-context'], '~5.3.0');
 assert.equal(easConfig.build.preview.distribution, 'internal');
 assert.equal(easConfig.build.preview.android.buildType, 'apk');
 assert.equal(easConfig.build.preview.env.EXPO_PUBLIC_API_URL, 'https://nepgpt.onrender.com');
