@@ -8,11 +8,17 @@ type Conversation = { id: string; title: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
 const TOKEN_KEY = 'nepgpt_session_token';
 const COOKIE_KEY = 'nepgpt_session_cookie';
+function createConversationId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
 
 export default function Home() {
   const [text, setText] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
-  const [conversationId, setConversationId] = useState(() => globalThis.crypto?.randomUUID?.() || String(Date.now()));
+  const [conversationId, setConversationId] = useState(createConversationId);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [token, setToken] = useState('');
   const [authReady, setAuthReady] = useState(false);
@@ -42,7 +48,7 @@ export default function Home() {
     setConversations(data.conversations || []);
   }
 
-  useEffect(() => { if (token) void loadConversations(token); }, [token]);
+  useEffect(() => { if (token) void loadConversations(accessToken); }, [token]);
 
   async function signIn() {
     if (!email.trim() || password.length < 8 || signingIn) return;
@@ -61,6 +67,17 @@ export default function Home() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally { setSigningIn(false); }
+  }
+
+  async function refreshAccessToken() {
+    const cookie = await SecureStore.getItemAsync(COOKIE_KEY);
+    if (!cookie) return token;
+    const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });
+    const data = await response.json();
+    if (!response.ok || typeof data.token !== 'string') return '';
+    await SecureStore.setItemAsync(TOKEN_KEY, data.token);
+    setToken(data.token);
+    return data.token as string;
   }
 
   async function signOut() {
@@ -84,9 +101,11 @@ export default function Home() {
     const nextMessages: Message[] = [...messages, { id: String(Date.now()), role: 'user', content: value }];
     setMessages(nextMessages); setText(''); setError(''); setBusy(true);
     try {
+      const accessToken = await refreshAccessToken();
+      if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       const response = await fetch(`${API_URL}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ messages: nextMessages.map(({ role, content }) => ({ role, content })), stream: false, conversationId }),
       });
       const data = await response.json();
@@ -101,7 +120,7 @@ export default function Home() {
   }
 
   function newChat() {
-    setConversationId(globalThis.crypto?.randomUUID?.() || String(Date.now()));
+    setConversationId(createConversationId());
     setMessages([]); setError('');
   }
 
