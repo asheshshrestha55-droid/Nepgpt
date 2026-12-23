@@ -91,6 +91,71 @@ const DOCUMENTS: KnowledgeDocument[] = [
     keywords: ['general knowledge', 'critical thinking', 'fact check', 'source', 'reasoning', 'explain'],
     content: 'Good explanations define unfamiliar terms, separate facts from assumptions, use concrete examples, and state uncertainty. Evaluate a claim by checking its original source, date, evidence, context, and whether independent trustworthy sources agree. A confident tone is not evidence. If information is missing, ask a focused clarifying question instead of guessing.',
   },
+
+  {
+    id: 'nepali-script-and-vowels',
+    title: 'Nepali language: Devanagari script and vowels',
+    category: 'Nepal history and culture',
+    keywords: ['nepali', 'देवनागरी', 'नेपाली', 'स्वर', 'व्यञ्जन', 'मात्रा', 'vowel', 'matra', 'alphabet', 'pronunciation'],
+    content: 'Nepali is commonly written in the Devanagari script. A traditional school-level list of independent vowels is अ, आ, इ, ई, उ, ऊ, ऋ, ए, ऐ, ओ, औ; teaching traditions and descriptions may vary in how they classify additional signs. A vowel written independently is not the same as its dependent vowel sign (matra) attached to a consonant. Examples: क + ा = का, क + ि = कि, क + ी = की, क + ु = कु, क + ू = कू, क + े = के, क + ै = कै, क + ो = को, क + ौ = कौ. The short-i sign ि is written before the consonant visually but pronounced after it. Teach the written form and pronunciation separately, and use real, checked Nepali words in examples.',
+  },
+  {
+    id: 'nepali-writing-and-grammar',
+    title: 'Nepali writing and grammar guidance',
+    category: 'Nepal history and culture',
+    keywords: ['नेपाली व्याकरण', 'नेपाली लेखन', 'वाक्य', 'शब्द', 'हिज्जे', 'spelling', 'grammar', 'writing', 'nepali'],
+    content: 'For clear Nepali writing, use a consistent standard register, natural word order, and punctuation that makes sentence boundaries clear. Distinguish similar-looking letters and vowel signs, and check spelling rather than guessing. Nepali commonly uses postpositions and grammatical particles after the words they relate to; do not mechanically copy English word order. Choose respectful forms of address according to context. Regional vocabulary and usage vary, so explain alternatives when a form is regional or informal. Do not label a dialect or community variety as incorrect merely because it differs from formal textbook Nepali.',
+  },
+  {
+    id: 'english-grammar-and-writing',
+    title: 'English grammar and clear writing',
+    category: 'Education and science',
+    keywords: ['english', 'grammar', 'writing', 'tense', 'punctuation', 'essay', 'email', 'sentence'],
+    content: 'A clear English sentence usually has a subject and a finite verb, though commands and fragments can be appropriate in context. Check subject-verb agreement, verb tense consistency, pronoun references, articles, and punctuation. Prefer specific words and concise sentences. Organize longer writing around a clear purpose, logical paragraphs, and transitions. Match tone to audience: professional writing is courteous and direct, while informal writing can be more conversational. Editing should preserve the writer’s intended meaning.',
+  },
+  {
+    id: 'web-development-foundations',
+    title: 'Web development foundations',
+    category: 'Technology and programming',
+    keywords: ['web', 'website', 'frontend', 'backend', 'html', 'css', 'javascript', 'typescript', 'http', 'api', 'development'],
+    content: 'A web application commonly has a client (browser UI), a server (business logic and API routes), and persistent storage (database or object storage). HTML describes structure, CSS presentation, and JavaScript or TypeScript behavior. HTTP methods communicate intent: GET reads, POST submits or creates, PUT/PATCH update, and DELETE removes. Validate inputs on the server even when the browser also validates them. Keep credentials and privileged operations on the server, use authentication and authorization checks, and handle loading, empty, error, and success states in the interface.',
+  },
+  {
+    id: 'software-testing-and-debugging',
+    title: 'Software testing and debugging workflow',
+    category: 'Technology and programming',
+    keywords: ['testing', 'debugging', 'unit test', 'integration test', 'regression', 'bug', 'software', 'code'],
+    content: 'A reliable debugging process is: reproduce the failure, capture the exact error and environment, reduce it to the smallest failing example, form a testable hypothesis, make one focused change, and rerun the relevant tests. Unit tests check small functions; integration tests check interactions between components; end-to-end tests exercise user workflows. Add a regression test for fixed bugs. A passing test suite increases confidence but does not prove software is defect-free. Report exactly which commands and environments were tested.',
+  },
+  {
+    id: 'cybersecurity-and-privacy-basics',
+    title: 'Cybersecurity and privacy basics',
+    category: 'Technology and programming',
+    keywords: ['security', 'privacy', 'password', 'api key', 'secret', 'phishing', 'authentication', 'authorization', 'cybersecurity'],
+    content: 'Use unique passwords and a password manager; enable multi-factor authentication where available. Treat unexpected links, attachments, login requests, and urgent payment messages cautiously. Never publish passwords, API keys, session tokens, or private user data in source code, logs, screenshots, or public repositories. Store server secrets in protected environment variables. Authentication establishes who a user is; authorization determines what that user may access. Apply least privilege, validate input, keep dependencies updated, and back up important data.',
+  },
+  {
+    id: 'algorithms-and-data-structures',
+    title: 'Algorithms and data structures',
+    category: 'Technology and programming',
+    keywords: ['algorithm', 'data structure', 'array', 'object', 'map', 'set', 'stack', 'queue', 'tree', 'complexity', 'big o'],
+    content: 'Choose data structures based on the operations a program needs. Arrays are useful for ordered indexed collections; maps associate keys with values; sets track unique items; stacks use last-in-first-out order; queues use first-in-first-out order; trees represent hierarchical relationships. Big-O notation describes how resource use grows with input size, not the exact runtime. Linear search is O(n); binary search on sorted data is O(log n); a typical comparison sort is O(n log n). State assumptions, including whether data is sorted and what operations dominate.',
+  },
+  {
+    id: 'research-and-source-evaluation',
+    title: 'Research and evaluating information sources',
+    category: 'Education and science',
+    keywords: ['research', 'source', 'citation', 'fact check', 'evidence', 'reliability', 'misinformation'],
+    content: 'Evaluate information by checking who created it, their expertise and incentives, when it was published or updated, what evidence supports it, and whether independent reliable sources agree. Prefer primary sources for original laws, datasets, research papers, and official announcements; use careful secondary sources for context. A source can be authoritative on one topic and weak on another. Distinguish direct evidence from interpretation, correlation from causation, and verified facts from allegations. Cite sources close to the claims they support.',
+  },
+  {
+    id: 'practical-planning-and-decision-making',
+    title: 'Practical planning and decision-making',
+    category: 'General knowledge',
+    keywords: ['planning', 'decision', 'goal', 'steps', 'organize', 'productivity', 'checklist'],
+    content: 'Turn a broad goal into a specific outcome, identify constraints and dependencies, break the work into small actions, and define how success will be checked. Prioritize tasks by importance, urgency, risk, and effort. For decisions, compare realistic options against the same criteria and make assumptions explicit. For complex or risky changes, create a backup or rollback plan. Review progress and update the plan when new evidence appears.',
+  },
+
 ];
 
 function terms(value: string): string[] {
