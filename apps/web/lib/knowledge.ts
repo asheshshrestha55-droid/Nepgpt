@@ -94,7 +94,7 @@ const DOCUMENTS: KnowledgeDocument[] = [
 ];
 
 function terms(value: string): string[] {
-  return value.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return value.toLocaleLowerCase().match(/[a-z0-9]+|[^\x00-\x7F]+/gi) ?? [];
 }
 
 export function searchKnowledge(query: string, limit = 4): KnowledgeDocument[] {
