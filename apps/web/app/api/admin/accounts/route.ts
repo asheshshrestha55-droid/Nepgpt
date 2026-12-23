@@ -22,7 +22,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const account = await getAccountContext();
+  const account = await getAccountContext(request);
   if (!account) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (!account.isAdmin) return Response.json({ error: 'Forbidden' }, { status: 403 });
   let body: unknown;
