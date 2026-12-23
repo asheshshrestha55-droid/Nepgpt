@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (title.length > 180 || category.length > 100 || language.length > 40 || content.length > 30000) {
       return Response.json({ error: 'Document too large. Content limit is 30,000 characters.' }, { status: 400 });
     }
-    if (sourceUrl && !/^https?:\\/\\//i.test(sourceUrl)) {
+    if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) {
       return Response.json({ error: 'Source URL must begin with http:// or https://.' }, { status: 400 });
     }
 
