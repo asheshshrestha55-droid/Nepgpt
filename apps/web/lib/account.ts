@@ -1,3 +1,4 @@
+import { jwtVerify, createRemoteJWKSet } from 'jose';
 import { auth } from './auth/server';
 import { getDatabase } from './db';
 
@@ -10,9 +11,41 @@ export type AccountContext = {
   dailyMessageLimit: number;
 };
 
-export async function getAccountContext(): Promise<AccountContext | null> {
-  const { data: session } = await auth.getSession();
-  const user = session?.user as { id?: string; name?: string; email?: string } | undefined;
+let remoteJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+function getJwks() {
+  if (!process.env.NEON_AUTH_JWKS_URL) throw new Error('NEON_AUTH_JWKS_URL is not configured.');
+  remoteJwks ??= createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL));
+  return remoteJwks;
+}
+
+export async function getAccountContext(request?: Request): Promise<AccountContext | null> {
+  let user: { id?: string; name?: string; email?: string } | undefined;
+  const authorization = request?.headers.get('authorization') || '';
+  const bearer = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+
+  if (bearer) {
+    try {
+      const { payload } = await jwtVerify(bearer, getJwks(), {
+        issuer: process.env.NEON_AUTH_BASE_URL,
+      });
+      if (!payload.sub || !/^[0-9a-f-]{36}$/i.test(payload.sub)) return null;
+      const sql = getDatabase();
+      const rows = await sql`
+        SELECT id, name, email
+        FROM neon_auth."user"
+        WHERE id = ${payload.sub}::uuid
+          AND "emailVerified" = true
+          AND COALESCE(banned, false) = false
+        LIMIT 1
+      `;
+      user = rows[0] as { id: string; name: string; email: string } | undefined;
+    } catch {
+      return null;
+    }
+  } else {
+    const { data: session } = await auth.getSession();
+    user = session?.user as { id?: string; name?: string; email?: string } | undefined;
+  }
   if (!user?.id || !user.email) return null;
 
   const email = user.email.trim().toLowerCase();
