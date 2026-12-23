@@ -3,8 +3,8 @@ import { getDatabase } from '../../../../lib/db';
 
 export const runtime = 'nodejs';
 
-export async function GET() {
-  const account = await getAccountContext();
+export async function GET(request: Request) {
+  const account = await getAccountContext(request);
   if (!account) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (!account.isAdmin) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const sql = getDatabase();
