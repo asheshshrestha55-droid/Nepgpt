@@ -48,6 +48,9 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Test offline photo solver
+        run: npm run test:offline-photo --workspace @nepgpt/mobile
+
       - name: Generate Android native project
         working-directory: apps/mobile
         env:
