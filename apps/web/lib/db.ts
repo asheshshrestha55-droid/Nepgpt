@@ -14,7 +14,7 @@ export function getDatabase() {
  */
 export function buildKnowledgeSearchTerms(query: string): string[] {
   const normalized = query.normalize('NFKC').toLocaleLowerCase();
-  const parts = normalized.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|[\p{L}\p{N}]+/gu) ?? [];
+  const parts = normalized.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|[\p{L}\p{M}\p{N}]+/gu) ?? [];
   const terms = new Set<string>();
 
   for (const part of parts) {
