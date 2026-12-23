@@ -162,7 +162,7 @@ function terms(value: string): string[] {
   // Normalize equivalent Unicode forms and compare whole tokens, not arbitrary substrings.
   // Keep single-character Devanagari tokens (useful for vowel lessons), but ignore
   // one-letter Latin noise such as "a" that otherwise matches nearly every document.
-  return (value.normalize('NFKC').toLocaleLowerCase().match(/[a-z0-9]+|[^\\x00-\\x7F]+/gi) ?? [])
+  return (value.normalize('NFKC').toLocaleLowerCase().match(/[\\p{L}\\p{N}]+/gu) ?? [])
     .filter((term) => !/^[a-z0-9]$/i.test(term));
 }
 
