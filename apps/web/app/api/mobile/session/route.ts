@@ -1,4 +1,4 @@
-import { consumeChatRateLimit } from '../../../lib/chat-rate-limit';
+import { consumeChatRateLimit } from '../../../../lib/chat-rate-limit';
 
 export const runtime = 'nodejs';
 
