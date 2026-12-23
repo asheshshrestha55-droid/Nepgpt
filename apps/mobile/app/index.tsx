@@ -149,12 +149,25 @@ export default function Home() {
   async function refreshAccessToken() {
     const cookie = await SecureStore.getItemAsync(COOKIE_KEY);
     if (!cookie) return token;
-    const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });
-    const data = await response.json();
-    if (!response.ok || typeof data.token !== 'string') return '';
-    await SecureStore.setItemAsync(TOKEN_KEY, data.token);
-    setToken(data.token);
-    return data.token as string;
+    // Token refresh is part of sending a message, so it must not be able
+    // to leave the composer spinning indefinitely before the chat timeout.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    try {
+      const response = await fetch(`${API_URL}/api/mobile/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionCookie: cookie }),
+        signal: controller.signal,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.token !== 'string') return '';
+      await SecureStore.setItemAsync(TOKEN_KEY, data.token);
+      setToken(data.token);
+      return data.token as string;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   async function signOut() {
