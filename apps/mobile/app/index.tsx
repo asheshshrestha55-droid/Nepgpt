@@ -5,10 +5,11 @@ import * as SecureStore from 'expo-secure-store';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string; imageData?: string };
-type PhotoAttachment = { uri: string; dataUrl: string };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
+type PhotoAttachment = { uri: string };
 type Conversation = { id: string; title: string };
 type VoiceLanguage = { code: string; label: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
@@ -169,13 +170,13 @@ export default function Home() {
       const processed = await ImageManipulator.manipulateAsync(
         result.assets[0].uri,
         [{ resize: { width: 1600 } }],
-        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG },
       );
-      if (!processed.base64 || processed.base64.length > 4_194_304) {
+      if (!processed.uri) {
         setError('This photo is too large. Please choose a smaller image.');
         return;
       }
-      setAttachment({ uri: processed.uri, dataUrl: `data:image/jpeg;base64,${processed.base64}` });
+      setAttachment({ uri: processed.uri });
     } catch {
       setError('Could not open that photo. Please try another image.');
     }
@@ -236,11 +237,18 @@ export default function Home() {
       id: String(Date.now()),
       role: 'user',
       content: value || 'Please inspect this photo and solve or explain the task shown.',
-      ...(attachment ? { imageUri: attachment.uri, imageData: attachment.dataUrl } : {}),
+      ...(attachment ? { imageUri: attachment.uri } : {}),
     };
     const nextMessages: Message[] = [...messages, userMessage];
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     try {
+      if (attachment) {
+        const recognizedText = await recognizePhotoOffline(attachment.uri);
+        const offlineReply = solveOfflinePhotoQuestion(recognizedText);
+        setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
+        speakReply(offlineReply);
+        return;
+      }
       const accessToken = await refreshAccessToken();
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       const controller = new AbortController();
@@ -255,7 +263,7 @@ export default function Home() {
             Authorization: `Bearer ${accessToken}`,
             Connection: 'close',
           },
-          body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && message.imageData ? { imageData: message.imageData } : {}) })), stream: false, conversationId }),
+          body: JSON.stringify({ messages: nextMessages.map((message) => ({ role: message.role, content: message.content })), stream: false, conversationId }),
           signal: controller.signal,
         });
         data = await response.json().catch(() => ({}));
@@ -371,7 +379,7 @@ export default function Home() {
             <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
           </Pressable>
         </View>
-        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Photo questions use Groq vision and may use your AI usage allowance. Images are processed for the reply and are not stored as image files in chat history.</Text>
+        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Photo questions are read on this device. Offline OCR and basic maths solving do not use AI credits or upload the photo.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
