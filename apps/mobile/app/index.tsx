@@ -2,12 +2,21 @@ import { useEffect, useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
+import * as Speech from 'expo-speech';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
 type Conversation = { id: string; title: string };
+type VoiceLanguage = { code: string; label: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
 const TOKEN_KEY = 'nepgpt_session_token';
 const COOKIE_KEY = 'nepgpt_session_cookie';
+const REQUIRED_VOICE_LANGUAGES: VoiceLanguage[] = [
+  { code: 'ne-NP', label: 'नेपाली' },
+  { code: 'hi-IN', label: 'हिन्दी' },
+  { code: 'en-US', label: 'English' },
+  { code: 'ja-JP', label: '日本語' },
+];
 function createConversationId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
     const random = Math.floor(Math.random() * 16);
@@ -27,6 +36,44 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [voiceLanguage, setVoiceLanguage] = useState('en-US');
+  const [voiceLanguages, setVoiceLanguages] = useState<VoiceLanguage[]>(REQUIRED_VOICE_LANGUAGES);
+  const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(true);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+
+  useSpeechRecognitionEvent('start', () => { setIsListening(true); setVoiceError(''); });
+  useSpeechRecognitionEvent('end', () => setIsListening(false));
+  useSpeechRecognitionEvent('result', (event) => {
+    const transcript = event.results[0]?.transcript?.trim();
+    if (transcript) setText(transcript);
+  });
+  useSpeechRecognitionEvent('error', (event) => {
+    setIsListening(false);
+    if (event.error !== 'aborted') {
+      const message = event.error === 'language-not-supported'
+        ? 'This phone does not currently support speech recognition for the selected language. Install its speech language pack or choose another language.'
+        : event.error === 'not-allowed'
+          ? 'Microphone or speech permission was not granted. Enable it in your phone settings to use voice input.'
+          : event.error === 'service-not-allowed'
+            ? 'No speech recognition service is available. Enable Google Speech Services or another speech service on this phone.'
+            : 'Voice input could not start. Please try again.';
+      setVoiceError(message);
+    }
+  });
+
+  useEffect(() => {
+    let active = true;
+    void Speech.getAvailableVoicesAsync().then((voices) => {
+      if (!active) return;
+      const codes = Array.from(new Set(voices.map((voice) => voice.language).filter(Boolean)));
+      const extras = codes
+        .filter((code) => !REQUIRED_VOICE_LANGUAGES.some((required) => code.toLowerCase().startsWith(required.code.slice(0, 2).toLowerCase())))
+        .map((code) => ({ code, label: code }));
+      setVoiceLanguages([...REQUIRED_VOICE_LANGUAGES, ...extras]);
+    }).catch(() => {});
+    return () => { active = false; void Speech.stop(); };
+  }, []);
 
   useEffect(() => {
     Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
@@ -85,6 +132,8 @@ export default function Home() {
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     await SecureStore.deleteItemAsync(COOKIE_KEY).catch(() => {});
     setToken(''); setMessages([]); setConversations([]); setPassword('');
+    void Speech.stop();
+    ExpoSpeechRecognitionModule.abort();
   }
 
   async function openConversation(id: string) {
@@ -96,11 +145,50 @@ export default function Home() {
     setMessages((data.messages || []).map((m: any) => ({ id: String(m.id), role: m.role, content: m.content })));
   }
 
+  async function startListening() {
+    if (isListening || busy) return;
+    setVoiceError('');
+    setError('');
+    try {
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setVoiceError('Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
+        return;
+      }
+      await Speech.stop();
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!permission.granted) {
+        setVoiceError('Microphone permission is required. Allow it in your phone settings to use voice input.');
+        return;
+      }
+      ExpoSpeechRecognitionModule.start({
+        lang: voiceLanguage,
+        interimResults: true,
+        continuous: false,
+        maxAlternatives: 1,
+        addsPunctuation: true,
+      });
+    } catch {
+      setIsListening(false);
+      setVoiceError('Could not access the microphone. Please check app permissions and try again.');
+    }
+  }
+
+  function speakReply(reply: string) {
+    if (!voiceRepliesEnabled || !reply?.trim()) return;
+    void Speech.stop();
+    Speech.speak(reply, {
+      language: voiceLanguage,
+      rate: 0.95,
+      onError: () => setVoiceError('A voice for this language may not be installed. Check your phone text-to-speech language settings.'),
+    });
+  }
+
   async function send() {
     const value = text.trim();
     if (!value || busy || !token) return;
+    if (isListening) ExpoSpeechRecognitionModule.stop();
     const nextMessages: Message[] = [...messages, { id: String(Date.now()), role: 'user', content: value }];
-    setMessages(nextMessages); setText(''); setError(''); setBusy(true);
+    setMessages(nextMessages); setText(''); setError(''); setVoiceError(''); setBusy(true);
     try {
       const accessToken = await refreshAccessToken();
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
@@ -127,6 +215,7 @@ export default function Home() {
       if (!response.ok) throw new Error(data.error || 'NepGPT could not answer. Please try again.');
       if (data.conversationId) setConversationId(data.conversationId);
       setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: data.message }]);
+      speakReply(data.message);
       void loadConversations(token);
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout/i.test(err.message));
@@ -139,6 +228,7 @@ export default function Home() {
   function newChat() {
     setConversationId(createConversationId());
     setMessages([]); setError('');
+    void Speech.stop();
   }
 
   if (!authReady) return <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18', justifyContent: 'center' }}><ActivityIndicator color="#a99aff" /></SafeAreaView>;
@@ -177,28 +267,51 @@ export default function Home() {
             {conversations.map(c => <Pressable key={c.id} onPress={()=>void openConversation(c.id)} style={{ padding: 9, backgroundColor: '#111a2b', borderRadius: 9, marginRight: 7, maxWidth: 180 }}><Text numberOfLines={1} style={{ color: '#c5cee0' }}>{c.title}</Text></Pressable>)}
           </ScrollView>
         </View>
+        <View style={{ paddingVertical: 8 }}>
+          <Text style={{ color: '#9ba7bb', fontSize: 12, marginBottom: 7 }}>Voice language</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {voiceLanguages.map(language => (
+              <Pressable key={language.code} onPress={() => { setVoiceLanguage(language.code); setVoiceError(''); void Speech.stop(); }} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, marginRight: 7, backgroundColor: voiceLanguage === language.code ? '#51448e' : '#111a2b', borderWidth: 1, borderColor: voiceLanguage === language.code ? '#a99aff' : '#2b3850' }}>
+                <Text style={{ color: '#fff', fontSize: 12 }}>{language.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+            <Text style={{ color: '#8491a8', fontSize: 11 }}>More voices appear when installed on your device.</Text>
+            <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }}>
+              <Text style={{ color: '#b9adff', fontSize: 12 }}>Voice replies: {voiceRepliesEnabled ? 'On' : 'Off'}</Text>
+            </Pressable>
+          </View>
+        </View>
         {messages.length === 0 ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
             <Text style={{ fontSize: 30, color: '#f3f6ff', fontWeight: '800', textAlign: 'center' }}>What can I help you with?</Text>
             <Text style={{ color: '#9ba7bb', marginTop: 12 }}>Your conversations are saved to your account.</Text>
+            <Text style={{ color: '#78869e', marginTop: 8, textAlign: 'center' }}>Choose a language, tap the microphone, and speak.</Text>
           </View>
         ) : (
           <FlatList style={{ flex: 1, marginTop: 12 }} data={messages} keyExtractor={message => message.id} renderItem={({ item }) => (
             <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
               <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
               <Text style={{ color: '#f3f6ff', lineHeight: 22 }}>{item.content}</Text>
+              {item.role === 'assistant' && <Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable>}
             </View>
           )} />
         )}
         {busy && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}><ActivityIndicator color="#a99aff" /><Text style={{ color: '#9ba7bb' }}>NepGPT is thinking…</Text></View>}
+        {isListening && <Text style={{ color: '#b9adff', marginVertical: 7 }}>● Listening… speak now, then tap Stop.</Text>}
+        {!!voiceError && <Text style={{ color: '#ffbd83', marginVertical: 7 }}>{voiceError}</Text>}
         {!!error && <Text style={{ color: '#ff9b9b', marginVertical: 8 }}>{error}</Text>}
         <View style={{ flexDirection: 'row', gap: 9, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
+          <TextInput value={text} onChangeText={setText} placeholder="Message or speak to NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
+          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} style={{ backgroundColor: isListening ? '#6b3346' : '#282348', borderRadius: 10, paddingHorizontal: 13, paddingVertical: 12 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{isListening ? 'Stop' : '🎙'}</Text>
+          </Pressable>
           <Pressable onPress={send} disabled={busy || !text.trim()} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
           </Pressable>
         </View>
-        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>AI responses use the configured provider. Account limits are set by NepGPT admins.</Text>
+        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Voice recognition and speech use services available on your device. Some languages may require downloads.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

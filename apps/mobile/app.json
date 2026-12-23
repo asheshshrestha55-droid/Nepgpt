@@ -19,7 +19,19 @@
       "package": "com.nepgpt.app"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow NepGPT to use your microphone for voice messages.",
+          "speechRecognitionPermission": "Allow NepGPT to convert your speech into text.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts",
+            "com.google.android.as"
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {
