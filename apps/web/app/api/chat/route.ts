@@ -159,13 +159,6 @@ export async function POST(request: NextRequest) {
         ...(message.role === 'user' && typeof message.imageData === 'string' ? { imageData: message.imageData } : {}),
       }));
     if (!safeMessages.length) return Response.json({ error: 'No valid messages provided.' }, { status: 400 });
-    const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
-    if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
-    const imageData = 'imageData' in lastUserMessage ? lastUserMessage.imageData : undefined;
-    const decodedImage = imageData ? decodeImageDataUrl(imageData) : null;
-    if (imageData && !decodedImage) {
-      return Response.json({ error: 'That image is invalid or too large. Please choose a JPG, PNG, or WebP image under 3 MB.' }, { status: 400 });
-    }
     const rateLimit = consumeChatRateLimit(request);
     if (!rateLimit.allowed) {
       return Response.json(
@@ -175,6 +168,13 @@ export async function POST(request: NextRequest) {
     }
     const account = await getAccountContext(request);
     if (!account) return Response.json({ error: 'Please sign in to use NepGPT.' }, { status: 401 });
+    const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
+    if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
+    const imageData = 'imageData' in lastUserMessage ? lastUserMessage.imageData : undefined;
+    const decodedImage = imageData ? decodeImageDataUrl(imageData) : null;
+    if (imageData && !decodedImage) {
+      return Response.json({ error: 'That image is invalid or too large. Please choose a JPG, PNG, or WebP image under 3 MB.' }, { status: 400 });
+    }
     if (!account.isUnlimited) {
       const withinDailyLimit = await consumeDailyMessage(account.id, account.dailyMessageLimit);
       if (!withinDailyLimit) return Response.json({ error: `Daily message limit reached (${account.dailyMessageLimit}). Try again tomorrow or ask an administrator for unlimited access.` }, { status: 429 });
