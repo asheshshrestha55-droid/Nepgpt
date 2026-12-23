@@ -28,6 +28,13 @@ export default function TrainingPage() {
     try {
       const r = await fetch('/api/training', { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' });
       const data = await r.json();
+      if (r.status === 401) {
+        sessionStorage.removeItem('nepgpt-training-token');
+        setToken('');
+        setDocs([]);
+        setNotice('Your saved admin token is no longer valid. Enter the current token to reconnect.');
+        return;
+      }
       if (!r.ok) throw new Error(data.error || 'Could not connect.');
       setDocs(data.documents || []);
       sessionStorage.setItem('nepgpt-training-token', key);
