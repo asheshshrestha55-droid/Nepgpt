@@ -17,10 +17,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  web-build:
-    name: Install and build web app
+  web-build-and-smoke-test:
+    name: Build and smoke-test web app
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,9 +29,35 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
       - name: Build NepGPT web app
         run: npm run build:web
+
+      - name: Start web app
+        run: |
+          npm run start --workspace @nepgpt/web > /tmp/nepgpt-web.log 2>&1 &
+          echo $! > /tmp/nepgpt-web.pid
+
+      - name: Check health endpoint
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/api/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Health endpoint did not become ready. Server log:"
+          cat /tmp/nepgpt-web.log
+          exit 1
+
+      - name: Stop web app
+        if: always()
+        run: |
+          if [ -f /tmp/nepgpt-web.pid ]; then
+            kill "$(cat /tmp/nepgpt-web.pid)" || true
+          fi
