@@ -10,7 +10,7 @@ import { answerPhotoWithOfflineVision, downloadOfflineVisionModel, getOfflineVis
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
-type PhotoAttachment = { uri: string };
+type PhotoAttachment = { uri: string; dataUrl: string };
 type Conversation = { id: string; title: string };
 type VoiceLanguage = { code: string; label: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
@@ -47,6 +47,8 @@ export default function Home() {
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(true);
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [chatMode, setChatMode] = useState<'online' | 'offline'>('online');
+  const [showVoiceLanguages, setShowVoiceLanguages] = useState(false);
   const [offlineVisionReady, setOfflineVisionReady] = useState(false);
   const [offlineVisionDownloading, setOfflineVisionDownloading] = useState(false);
   const [offlineVisionProgress, setOfflineVisionProgress] = useState(0);
@@ -191,13 +193,13 @@ export default function Home() {
       const processed = await ImageManipulator.manipulateAsync(
         result.assets[0].uri,
         [{ resize: { width: 1600 } }],
-        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG },
+        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true },
       );
-      if (!processed.uri) {
+      if (!processed.uri || !processed.base64 || processed.base64.length > 4_194_304) {
         setError('This photo is too large. Please choose a smaller image.');
         return;
       }
-      setAttachment({ uri: processed.uri });
+      setAttachment({ uri: processed.uri, dataUrl: `data:image/jpeg;base64,${processed.base64}` });
     } catch {
       setError('Could not open that photo. Please try another image.');
     }
@@ -263,7 +265,7 @@ export default function Home() {
     const nextMessages: Message[] = [...messages, userMessage];
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     try {
-      if (attachment) {
+      if (attachment && chatMode === 'offline') {
         let offlineReply = '';
         if (offlineVisionReady) {
           try {
@@ -275,8 +277,15 @@ export default function Home() {
           }
         } else {
           const recognizedText = await recognizePhotoOffline(attachment.uri);
-          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor complex questions, install the advanced offline vision model below (${OFFLINE_VISION_MODEL_SIZE_LABEL}). It downloads once, then works without internet or AI credits.`;
+          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor complex photo questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. This basic OCR/math fallback stays on your phone.`;
         }
+        setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
+        speakReply(offlineReply);
+        return;
+      }
+      if (chatMode === 'offline') {
+        if (!offlineVisionReady) throw new Error(`Download the offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) first. Select Online to use cloud AI now.`);
+        const offlineReply = await answerTextWithOfflineVision(value);
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
         return;
@@ -295,7 +304,7 @@ export default function Home() {
             Authorization: `Bearer ${accessToken}`,
             Connection: 'close',
           },
-          body: JSON.stringify({ messages: nextMessages.map((message) => ({ role: message.role, content: message.content })), stream: false, conversationId }),
+          body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId }),
           signal: controller.signal,
         });
         data = await response.json().catch(() => ({}));
@@ -353,31 +362,10 @@ export default function Home() {
           <Pressable onPress={signOut}><Text style={{ color: '#b9adff' }}>Sign out</Text></Pressable>
         </View>
         <View style={{ paddingVertical: 9 }}>
-          <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionReady || offlineVisionDownloading} style={{ padding: 11, borderRadius: 10, backgroundColor: offlineVisionReady ? '#173c32' : '#282348', borderWidth: 1, borderColor: offlineVisionReady ? '#2c8268' : '#51448e', marginBottom: 9 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{offlineVisionDownloading ? `Downloading offline AI model… ${offlineVisionProgress}%` : offlineVisionReady ? '✓ Advanced offline photo AI is ready' : `Enable advanced offline photo AI · ${OFFLINE_VISION_MODEL_SIZE_LABEL}`}</Text>
-            <Text style={{ color: '#c4cbe0', fontSize: 11, marginTop: 3 }}>{offlineVisionDownloading ? 'Keep NepGPT open until the download finishes.' : offlineVisionReady ? 'Complex photo questions run locally on your phone.' : 'One-time model download over the internet; afterwards photo analysis works offline.'}</Text>
-            {offlineVisionDownloading && <View style={{ height: 5, backgroundColor: '#111a2b', borderRadius: 4, marginTop: 8, overflow: 'hidden' }}><View style={{ height: 5, width: `${offlineVisionProgress}%`, backgroundColor: '#a99aff' }} /></View>}
-          </Pressable>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <Pressable onPress={newChat} style={{ padding: 9, backgroundColor: '#282348', borderRadius: 9, marginRight: 7 }}><Text style={{ color: '#fff' }}>+ New chat</Text></Pressable>
             {conversations.map(c => <Pressable key={c.id} onPress={()=>void openConversation(c.id)} style={{ padding: 9, backgroundColor: '#111a2b', borderRadius: 9, marginRight: 7, maxWidth: 180 }}><Text numberOfLines={1} style={{ color: '#c5cee0' }}>{c.title}</Text></Pressable>)}
           </ScrollView>
-        </View>
-        <View style={{ paddingVertical: 8 }}>
-          <Text style={{ color: '#9ba7bb', fontSize: 12, marginBottom: 7 }}>Voice language</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {voiceLanguages.map(language => (
-              <Pressable key={language.code} onPress={() => { setVoiceLanguage(language.code); setVoiceError(''); void Speech.stop(); }} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, marginRight: 7, backgroundColor: voiceLanguage === language.code ? '#51448e' : '#111a2b', borderWidth: 1, borderColor: voiceLanguage === language.code ? '#a99aff' : '#2b3850' }}>
-                <Text style={{ color: '#fff', fontSize: 12 }}>{language.label}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-            <Text style={{ color: '#8491a8', fontSize: 11 }}>More voices appear when installed on your device.</Text>
-            <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }}>
-              <Text style={{ color: '#b9adff', fontSize: 12 }}>Voice replies: {voiceRepliesEnabled ? 'On' : 'Off'}</Text>
-            </Pressable>
-          </View>
         </View>
         {messages.length === 0 ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
@@ -405,18 +393,43 @@ export default function Home() {
           <Pressable onPress={() => setAttachment(null)}><Text style={{ color: '#ffb0b0', padding: 8 }}>Remove</Text></Pressable>
         </View>}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
-          <Pressable onPress={addPhoto} disabled={busy} style={{ backgroundColor: '#282348', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>📷</Text>
-          </Pressable>
-          <TextInput value={text} onChangeText={setText} placeholder="Ask or describe the photo..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
-          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} style={{ backgroundColor: isListening ? '#6b3346' : '#282348', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{isListening ? 'Stop' : '🎙'}</Text>
-          </Pressable>
+          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
           <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
           </Pressable>
         </View>
-        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Photo questions stay on this device. Advanced vision AI runs locally after its one-time model download; no AI API credits are used.</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 }}>
+          <View style={{ flexDirection: 'row', gap: 7 }}>
+            <Pressable onPress={() => setChatMode('online')} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: chatMode === 'online' ? '#51448e' : '#111a2b', borderWidth: 1, borderColor: chatMode === 'online' ? '#a99aff' : '#2b3850' }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>☁ Online</Text>
+            </Pressable>
+            <Pressable onPress={() => setChatMode('offline')} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: chatMode === 'offline' ? '#245545' : '#111a2b', borderWidth: 1, borderColor: chatMode === 'offline' ? '#54a98a' : '#2b3850' }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>◉ Offline</Text>
+            </Pressable>
+          </View>
+          <Text style={{ color: '#8491a8', fontSize: 10 }}>{chatMode === 'online' ? 'Cloud AI' : 'On this device'}</Text>
+        </View>
+        {chatMode === 'offline' && !offlineVisionReady && (
+          <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionDownloading} style={{ paddingVertical: 7 }}>
+            <Text style={{ color: '#b9adff', fontSize: 11 }}>{offlineVisionDownloading ? `Downloading offline model… ${offlineVisionProgress}% (keep app open)` : `↓ Download offline AI model · ${OFFLINE_VISION_MODEL_SIZE_LABEL}`}</Text>
+            {offlineVisionDownloading && <View style={{ height: 3, backgroundColor: '#202a3d', borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: `${offlineVisionProgress}%`, backgroundColor: '#a99aff' }} /></View>}
+          </Pressable>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 3 }}>
+          <Pressable onPress={addPhoto} disabled={busy} accessibilityLabel="Add photo"><Text style={{ color: '#b9adff', fontSize: 19 }}>＋</Text></Pressable>
+          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} accessibilityLabel="Voice input"><Text style={{ color: isListening ? '#ff9bb0' : '#b9adff', fontSize: 18 }}>🎙</Text></Pressable>
+          <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityLabel="Choose voice language"><Text style={{ color: '#b9adff', fontSize: 17 }}>文A</Text></Pressable>
+          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityLabel="Toggle spoken replies"><Text style={{ color: '#b9adff', fontSize: 17 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
+          <Text style={{ color: '#68758c', fontSize: 10 }}>{voiceLanguage}</Text>
+        </View>
+        {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
+          {voiceLanguages.map(language => (
+            <Pressable key={language.code} onPress={() => { setVoiceLanguage(language.code); setVoiceError(''); setShowVoiceLanguages(false); void Speech.stop(); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 15, marginRight: 6, backgroundColor: voiceLanguage === language.code ? '#51448e' : '#111a2b' }}>
+              <Text style={{ color: '#fff', fontSize: 11 }}>{language.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>}
+        <Text style={{ color: '#68758c', fontSize: 9, textAlign: 'center', marginTop: 5 }}>{chatMode === 'online' ? 'Online uses internet and your AI usage allowance.' : 'Offline stays on your phone; advanced answers need the one-time model download.'}</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
