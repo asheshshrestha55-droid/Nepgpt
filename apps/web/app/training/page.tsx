@@ -31,15 +31,12 @@ export default function TrainingPage() {
       const data = await r.json();
       if (r.status === 401) {
         sessionStorage.removeItem('nepgpt-training-token');
-        setToken('');
-        setDocs([]);
-        setIsConnected(false);
+        setToken(''); setDocs([]); setIsConnected(false);
         setNotice('Your saved admin token is no longer valid. Enter the current token to reconnect.');
         return;
       }
       if (!r.ok) throw new Error(data.error || 'Could not connect.');
-      setDocs(data.documents || []);
-      setIsConnected(true);
+      setDocs(data.documents || []); setIsConnected(true);
       sessionStorage.setItem('nepgpt-training-token', key);
       setNotice('Connected. Only approved documents are used in NepGPT answers.');
     } catch (e) { setIsConnected(false); setNotice(e instanceof Error ? e.message : 'Connection failed.'); }
@@ -61,6 +58,19 @@ export default function TrainingPage() {
       setNotice('Saved as pending review. Approve it before it can be used.');
       await load(token);
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not save document.'); }
+    finally { setBusy(false); }
+  }
+
+  async function installNepaliPack() {
+    if (busy) return;
+    setBusy(true); setNotice('');
+    try {
+      const r = await fetch('/api/training', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'install_nepali_accuracy_pack' }) });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Could not install the training pack.');
+      setNotice(data.already_installed ? 'Nepali accuracy pack is already in your library.' : 'Nepali accuracy pack installed and approved automatically.');
+      await load(token);
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not install training pack.'); }
     finally { setBusy(false); }
   }
 
@@ -94,21 +104,15 @@ export default function TrainingPage() {
       {!isConnected ? <section style={panel}>
         <h2>Admin access</h2><p style={{ color: '#64748b' }}>Enter the training token you will add to Render. It stays in this browser session only.</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <input
-            type="password"
-            value={token}
-            onChange={e => setToken(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void connect(); } }}
-            placeholder="Training admin token"
-            autoComplete="new-password"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            style={{ ...field, flex: '1 1 250px' }}
-          />
+          <input type="password" value={token} onChange={e => setToken(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void connect(); } }} placeholder="Training admin token" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} style={{ ...field, flex: '1 1 250px' }} />
           <button type="button" disabled={busy || !token.trim()} onClick={() => void connect()} style={primary}>{busy ? 'Connecting…' : 'Connect'}</button>
         </div>
       </section> : <>
+        <section style={panel}>
+          <h2 style={{ marginTop: 0 }}>One-click training packs</h2>
+          <p style={{ color: '#64748b' }}>Install a built-in Nepali accuracy pack. This fixed, code-reviewed pack is checked for duplicates and approved automatically. User-submitted documents still require review.</p>
+          <button type="button" disabled={busy} onClick={() => void installNepaliPack()} style={primary}>{busy ? 'Working…' : 'Install Nepali accuracy pack'}</button>
+        </section>
         <section style={panel}>
           <h2 style={{ marginTop: 0 }}>Add knowledge document</h2>
           <p style={{ color: '#64748b' }}>New documents are pending until you review and approve them.</p>
