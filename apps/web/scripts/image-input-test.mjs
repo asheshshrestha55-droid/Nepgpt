@@ -17,6 +17,8 @@ assert.equal(decodeImageDataUrl(`data:image/png;base64,${oversized}`), null, 'ov
 const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 assert.ok(route.includes("const VISION_MODEL_ID = 'qwen/qwen3.8-27b'"));
 assert.ok(route.includes('decodeImageDataUrl(imageData)'));
+assert.ok(route.includes('IMAGE TASKS'));
+assert.ok(route.indexOf('decodeImageDataUrl(imageData)') < route.indexOf('consumeDailyMessage(account.id'), 'invalid photos must be rejected before consuming a daily message');
 assert.ok(route.includes("{ type: 'image', image: decodedImage.bytes, mimeType: decodedImage.mimeType }"));
 assert.ok(route.includes('groq(decodedImage ? VISION_MODEL_ID : MODEL_ID)'));
 assert.ok(route.includes('[Image attached]'));
