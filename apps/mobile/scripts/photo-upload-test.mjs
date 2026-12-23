@@ -17,6 +17,14 @@ assert.ok(app.includes('answerPhotoWithOfflineVision(attachment.uri, value)'), '
 assert.ok(app.includes('downloadOfflineVisionModel'), 'users must be able to install the optional offline vision model');
 assert.ok(app.includes('offlineVisionReady'), 'offline model readiness must control local vision inference');
 assert.ok(app.includes('no AI API credits are used'), 'photo solving must clearly disclose no AI API usage');
+const vision = await readFile(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
+assert.ok(vision.includes("from 'llama.rn'"), 'on-device llama.cpp runtime must be used');
+assert.ok(vision.includes('Qwen3VL-2B-Instruct-Q4_K_M.gguf'), 'a quantized Qwen vision model must be configured');
+assert.ok(vision.includes('mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf'), 'the matching vision projector must be configured');
+assert.ok(vision.includes('initMultimodal'), 'the vision projector must be initialized locally');
+assert.ok(vision.includes('createDownloadResumable'), 'the model must support a one-time download');
+assert.ok(vision.includes('context.completion'), 'image questions must be answered by local model inference');
+assert.ok(!vision.includes('nepgpt.onrender.com'), 'local image inference must not call the backend');
 assert.ok(!app.includes('imageData'), 'photo bytes must not be sent to the chat API');
 assert.ok(config.expo.plugins.some((plugin) => Array.isArray(plugin) && plugin[0] === 'rn-mlkit-ocr' && plugin[1].ocrUseBundled === true), 'offline OCR models must be bundled');
 assert.ok(app.includes('Photo ready'), 'selected photo preview must be shown');
