@@ -392,12 +392,6 @@ export default function Home() {
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Photo ready</Text><Text style={{ color: '#9ba7bb', fontSize: 11 }}>NepGPT will read and solve the task in it.</Text></View>
           <Pressable onPress={() => setAttachment(null)}><Text style={{ color: '#ffb0b0', padding: 8 }}>Remove</Text></Pressable>
         </View>}
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
-          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
-          </Pressable>
-        </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 }}>
           <View style={{ flexDirection: 'row', gap: 7 }}>
             <Pressable onPress={() => setChatMode('online')} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: chatMode === 'online' ? '#51448e' : '#111a2b', borderWidth: 1, borderColor: chatMode === 'online' ? '#a99aff' : '#2b3850' }}>
@@ -415,6 +409,12 @@ export default function Home() {
             {offlineVisionDownloading && <View style={{ height: 3, backgroundColor: '#202a3d', borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: `${offlineVisionProgress}%`, backgroundColor: '#a99aff' }} /></View>}
           </Pressable>
         )}
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
+          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
+          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
+          </Pressable>
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 3 }}>
           <Pressable onPress={addPhoto} disabled={busy} accessibilityLabel="Add photo"><Text style={{ color: '#b9adff', fontSize: 19 }}>＋</Text></Pressable>
           <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} accessibilityLabel="Voice input"><Text style={{ color: isListening ? '#ff9bb0' : '#b9adff', fontSize: 18 }}>🎙</Text></Pressable>
