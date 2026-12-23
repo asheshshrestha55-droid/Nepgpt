@@ -10,7 +10,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://nepgpt.onrender.com"
-      }
+      },
+      "node": "22.16.0"
     },
     "production": {
       "android": {
@@ -18,7 +19,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://nepgpt.onrender.com"
-      }
+      },
+      "node": "22.16.0"
     }
   }
 }

@@ -4,6 +4,9 @@ import { searchKnowledge } from '../lib/knowledge.ts';
 // Retrieval regression checks use the real knowledge index and require no API keys.
 const cases = [
   { query: 'Nepali matra and Devanagari vowels', expected: 'nepali-script-and-vowels' },
+  { query: '日本語の文法と助詞を学びたい', expected: 'japanese-language-foundations' },
+  { query: 'ひらがな カタカナ 漢字', expected: 'japanese-language-foundations' },
+  { query: 'Japanese polite speech and keigo', expected: 'japanese-language-foundations' },
   { query: 'देवनागरी स्वर र मात्रा', expected: 'nepali-script-and-vowels' },
   { query: 'binary search algorithm complexity', expected: 'algorithms-and-data-structures' },
   { query: 'protect passwords and API keys', expected: 'cybersecurity-and-privacy-basics' },
@@ -24,6 +27,7 @@ for (const testCase of cases) {
   );
 }
 
+assert.ok(searchKnowledge('日本語の助詞は何ですか').some((doc) => doc.id === 'japanese-language-foundations'), 'Japanese sentence queries should retrieve Japanese language notes');
 assert.deepEqual(searchKnowledge('   '), []);
 assert.deepEqual(searchKnowledge('a'), [], 'single-letter Latin noise should not match every document');
 assert.ok(searchKnowledge('अ').some((doc) => doc.id === 'nepali-script-and-vowels'), 'single-character Devanagari queries must remain searchable');

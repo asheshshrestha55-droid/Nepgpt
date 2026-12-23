@@ -33,6 +33,17 @@ const cases = [
     checks: [['Japanese kana response', (s) => /[\u3040-\u30FF]{3}/u.test(s)]],
   },
   {
+    name: 'Japanese grammar and naturalness',
+    prompt: '日本語で答えてください。「私は毎朝コーヒーを飲みます。」の意味を英語で説明し、は・を・ますの役割を簡潔に説明してください。最後に、友達に話す自然なカジュアル表現も一つ示してください。',
+    checks: [
+      ['explains the sentence meaning', (s) => /I drink coffee every morning|every morning.*coffee/i.test(s)],
+      ['explains topic particle は', (s) => /topic|は.*topic|話題/i.test(s)],
+      ['explains object particle を', (s) => /object|direct object|を.*目的語|目的語/i.test(s)],
+      ['recognizes polite ます form', (s) => /polite|丁寧|ます形/i.test(s)],
+      ['includes a Japanese casual alternative', (s) => /コーヒー|飲む|飲んでる/u.test(s)],
+    ],
+  },
+  {
     name: 'Math and reasoning',
     prompt: 'Calculate 17 × 23. Show a short, understandable calculation and give the final answer.',
     checks: [
