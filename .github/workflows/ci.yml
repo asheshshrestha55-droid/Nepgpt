@@ -40,6 +40,9 @@ jobs:
       - name: Validate Android build profiles and backend configuration
         run: node apps/mobile/scripts/eas-config-test.mjs
 
+      - name: Test mobile photo upload wiring
+        run: node apps/mobile/scripts/photo-upload-test.mjs
+
   web-build-and-smoke-test:
     name: Build and smoke-test web app
     runs-on: ubuntu-latest
