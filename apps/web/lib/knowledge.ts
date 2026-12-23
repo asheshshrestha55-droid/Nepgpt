@@ -155,15 +155,41 @@ const DOCUMENTS: KnowledgeDocument[] = [
     keywords: ['planning', 'decision', 'goal', 'steps', 'organize', 'productivity', 'checklist'],
     content: 'Turn a broad goal into a specific outcome, identify constraints and dependencies, break the work into small actions, and define how success will be checked. Prioritize tasks by importance, urgency, risk, and effort. For decisions, compare realistic options against the same criteria and make assumptions explicit. For complex or risky changes, create a backup or rollback plan. Review progress and update the plan when new evidence appears.',
   },
-
+,
+  {
+    id: 'japanese-language-foundations',
+    title: 'Japanese language: scripts, grammar, politeness, and learning',
+    category: 'Education and science',
+    keywords: [
+      'Japanese', '日本語', '日本語学習', 'ひらがな', 'カタカナ', '漢字',
+      '文法', '助詞', '敬語', '丁寧語', '普通形', 'ですます形',
+      'particles', 'hiragana', 'katakana', 'kanji', 'keigo', 'polite Japanese',
+      'Japanese grammar', 'Japanese translation', 'JLPT', 'romaji',
+    ],
+    content: 'Japanese uses three writing systems together: hiragana (ひらがな) for native grammatical endings and many native words, katakana (カタカナ) for many loanwords, emphasis, and names, and kanji (漢字) for meaning-bearing characters. Romaji is a Latin-letter aid for beginners, not the normal writing system. Japanese word order is commonly subject–object–verb, and verbs usually appear at the end of a clause. Particles mark grammatical roles: は marks the topic, が commonly marks the subject or focused/new information, を marks a direct object, に marks destinations, times, and recipients among other uses, で often marks the place or means of an action, and の links nouns or indicates possession. Particle choice depends on context; avoid teaching one English equivalent as universal. Polite です/ます forms are useful with strangers, customers, teachers, and in formal situations; plain forms are common with friends, family, and in casual writing. 敬語 (keigo) includes respectful, humble, and polite language, and should be selected according to the relationship and situation. Japanese has no grammatical gender and no articles equivalent to English a/the. Counters are used when counting many kinds of objects, and pronunciation includes long vowels, doubled consonants (small っ), and the moraic nasal ん; these distinctions can change meaning. For translation, preserve implied subjects only when context supports them, keep names and numbers accurate, and explain ambiguity rather than inventing context. Teach with natural examples, kana readings for unfamiliar kanji, and a distinction between literal and natural translations. JLPT levels N5 through N1 are proficiency bands, not a complete measure of speaking or writing ability.',
+  },
 ];
 
 function terms(value: string): string[] {
-  // Normalize equivalent Unicode forms and compare whole tokens, not arbitrary substrings.
-  // Keep single-character Devanagari tokens (useful for vowel lessons), but ignore
-  // one-letter Latin noise such as "a" that otherwise matches nearly every document.
-  return (value.normalize('NFKC').toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-    .filter((term) => !/^[a-z0-9]$/i.test(term));
+  // Normalize Unicode and tokenize CJK scripts with overlapping bigrams because
+  // Japanese and Chinese normally do not separate words with spaces. Keep ordinary
+  // whole-token matching for Latin and Devanagari text.
+  const normalized = value.normalize('NFKC').toLocaleLowerCase();
+  const parts = normalized.match(/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]+|[\\p{L}\\p{N}]+/gu) ?? [];
+  const output: string[] = [];
+  for (const part of parts) {
+    if (/^[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]+$/u.test(part)) {
+      if (part.length <= 2) output.push(part);
+      else {
+        for (let index = 0; index < part.length - 1; index += 1) {
+          output.push(part.slice(index, index + 2));
+        }
+      }
+    } else if (!/^[a-z0-9]$/i.test(part)) {
+      output.push(part);
+    }
+  }
+  return output;
 }
 
 export function searchKnowledge(query: string, limit = 4): KnowledgeDocument[] {
