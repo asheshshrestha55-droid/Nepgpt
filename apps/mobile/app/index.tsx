@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
 
 export default function Home() {
   const [text, setText] = useState('');
@@ -15,10 +15,6 @@ export default function Home() {
   async function send() {
     const value = text.trim();
     if (!value || busy) return;
-    if (!API_URL) {
-      setError('Set EXPO_PUBLIC_API_URL to your deployed NepGPT website URL.');
-      return;
-    }
 
     const nextMessages: Message[] = [...messages, { id: String(Date.now()), role: 'user', content: value }];
     setMessages(nextMessages);
@@ -43,7 +39,7 @@ export default function Home() {
   }
 
   return (
-    <SafeAreaView style={{ flex:  1, backgroundColor: '#090d18' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18' }}>
       <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, padding: 20 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: '#202a3d' }}>
