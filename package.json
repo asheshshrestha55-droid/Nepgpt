@@ -11,6 +11,6 @@
     "build:web": "npm --workspace @nepgpt/web run build"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   }
 }
