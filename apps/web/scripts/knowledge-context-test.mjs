@@ -11,7 +11,7 @@ const unsafe = formatStoredKnowledgeContext([{ title: 'Unsafe source', content: 
 assert.doesNotMatch(unsafe, /javascript:/);
 assert.equal(formatStoredKnowledgeContext([]), '');
 const long = formatStoredKnowledgeContext([{ title: 'Long', content: 'x'.repeat(4000) }]);
-assert.equal(long.split('\n\n').at(-1).length, 3000);
+assert.match(long, /x{3000}$/);\nassert.doesNotMatch(long, /x{3001}$/);
 const db = await readFile(new URL('../lib/db.ts', import.meta.url), 'utf8');
 assert.match(db, /WHERE review_status = 'approved'/);
 const chat = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
