@@ -25,6 +25,6 @@ export async function searchStoredKnowledge(query: string, limit = 4) {
 
 export function isTrainingAuthorized(request: Request) {
   const expected = process.env.NEPGPT_ADMIN_TOKEN;
-  const supplied = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+  const supplied = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   return Boolean(expected && supplied && supplied === expected);
 }
