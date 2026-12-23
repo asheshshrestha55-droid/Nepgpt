@@ -54,7 +54,9 @@ jobs:
           cat /tmp/nepgpt-web.log
           exit 1
 
-      - name: Test approved knowledge retrieval formatting\n        run: node apps/web/scripts/knowledge-context-test.mjs\n\n      - name: Test critical API protections
+      - name: Test approved knowledge retrieval formatting
+        run: node apps/web/scripts/knowledge-context-test.mjs
+      - name: Test critical API protections
         run: node apps/web/scripts/smoke-test.mjs
 
       - name: Stop web app
