@@ -48,7 +48,7 @@ export default function Home() {
     setConversations(data.conversations || []);
   }
 
-  useEffect(() => { if (token) void loadConversations(accessToken); }, [token]);
+  useEffect(() => { if (token) void loadConversations(token); }, [token]);
 
   async function signIn() {
     if (!email.trim() || password.length < 8 || signingIn) return;
@@ -60,8 +60,9 @@ export default function Home() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
       const data = await response.json();
-      if (!response.ok || typeof data.token !== 'string') throw new Error(data.error || 'Sign-in failed.');
+      if (!response.ok || typeof data.token !== 'string' || typeof data.sessionCookie !== 'string') throw new Error(data.error || 'Sign-in failed.');
       await SecureStore.setItemAsync(TOKEN_KEY, data.token);
+      await SecureStore.setItemAsync(COOKIE_KEY, data.sessionCookie);
       setToken(data.token);
       setPassword('');
     } catch (err) {
