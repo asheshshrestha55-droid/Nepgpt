@@ -57,8 +57,6 @@ export async function downloadOfflineVisionModel(onProgress: ProgressCallback): 
   if (available < 2_000_000_000) throw new Error('Please free at least 2 GB of phone storage before downloading the offline vision model.');
   await FileSystem.makeDirectoryAsync(MODEL_DIRECTORY, { intermediates: true });
   const files = paths();
-  const existingModel = await FileSystem.getInfoAsync(files.model);
-  const modelAlreadyPresent = existingModel.exists && 'size' in existingModel && Number(existingModel.size || 0) >= MODEL_MIN_BYTES;
   await downloadModelPart(MODEL_URL, files.model, MODEL_MIN_BYTES, 0, onProgress);
   const modelInfo = await FileSystem.getInfoAsync(files.model);
   const modelBytes = modelInfo.exists && 'size' in modelInfo ? Number(modelInfo.size || 0) : 0;
