@@ -36,6 +36,9 @@ jobs:
       - name: Build NepGPT web app
         run: npm run build:web
 
+      - name: Test Nepali language accuracy pack
+        run: node apps/web/scripts/nepali-accuracy-test.mjs
+
       - name: Start web app
         run: |
           npm run start --workspace @nepgpt/web > /tmp/nepgpt-web.log 2>&1 &
@@ -56,6 +59,7 @@ jobs:
 
       - name: Test approved knowledge retrieval formatting
         run: node apps/web/scripts/knowledge-context-test.mjs
+
       - name: Test critical API protections
         run: node apps/web/scripts/smoke-test.mjs
 
