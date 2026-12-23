@@ -6,7 +6,8 @@ import * as SecureStore from 'expo-secure-store';
 type Message = { id: string; role: 'user' | 'assistant'; content: string };
 type Conversation = { id: string; title: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
-const TOKEN_KEY = 'nepgpt_session_token';\nconst COOKIE_KEY = 'nepgpt_session_cookie';
+const TOKEN_KEY = 'nepgpt_session_token';
+const COOKIE_KEY = 'nepgpt_session_cookie';
 
 export default function Home() {
   const [text, setText] = useState('');
@@ -22,7 +23,11 @@ export default function Home() {
   const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
-    Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {\n      if (cookie) {\n        const response = await fetch(\x60\${API_URL}/api/mobile/refresh\x60, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });\n        const data = await response.json();\n        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }\n        await SecureStore.deleteItemAsync(COOKIE_KEY); await SecureStore.deleteItemAsync(TOKEN_KEY);\n      } else if (value) { setToken(value); return; }\n      setToken('');\n    }).catch(() => setToken('')).finally(() => setAuthReady(true));
+    Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
+      if (cookie) {\n        const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });\n        const data = await response.json();\n        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }
+        await SecureStore.deleteItemAsync(COOKIE_KEY); await SecureStore.deleteItemAsync(TOKEN_KEY);
+      } else if (value) { setToken(value); return; }
+      setToken('');\n    }).catch(() => setToken('')).finally(() => setAuthReady(true));
   }, []);
 
   async function loadConversations(accessToken: string) {
