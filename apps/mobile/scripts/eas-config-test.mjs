@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const easConfig = JSON.parse(await readFile(new URL('../eas.json', import.meta.url), 'utf8'));
+const appConfig = JSON.parse(await readFile(new URL('../app.json', import.meta.url), 'utf8'));
+const appSource = await readFile(new URL('../app/index.tsx', import.meta.url), 'utf8');
+
+assert.equal(easConfig.build.preview.distribution, 'internal');
+assert.equal(easConfig.build.preview.android.buildType, 'apk');
+assert.equal(easConfig.build.preview.env.EXPO_PUBLIC_API_URL, 'https://nepgpt.onrender.com');
+assert.equal(easConfig.build.production.android.buildType, 'app-bundle');
+assert.equal(easConfig.build.production.env.EXPO_PUBLIC_API_URL, 'https://nepgpt.onrender.com');
+assert.equal(appConfig.expo.android.package, 'com.nepgpt.app');
+assert.match(appSource, /EXPO_PUBLIC_API_URL\s*\|\|\s*'https:\/\/nepgpt\.onrender\.com'/);
+assert.doesNotMatch(appSource, /GROQ_API_KEY/);
+
+console.log('PASS Android APK profile, production App Bundle profile, backend URL, and mobile secret isolation');
