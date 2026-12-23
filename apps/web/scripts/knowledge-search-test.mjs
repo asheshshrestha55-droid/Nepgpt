@@ -7,6 +7,10 @@ const cases = [
   { query: '日本語の文法と助詞を学びたい', expected: 'japanese-language-foundations' },
   { query: 'ひらがな カタカナ 漢字', expected: 'japanese-language-foundations' },
   { query: 'Japanese polite speech and keigo', expected: 'japanese-language-foundations' },
+  { query: 'हिंदी व्याकरण और देवनागरी', expected: 'hindi-language-foundations' },
+  { query: 'বাংলা ভাষা ও ব্যাকরণ', expected: 'bengali-language-foundations' },
+  { query: '中文语法和汉字', expected: 'chinese-language-foundations' },
+  { query: 'Mandarin tones and pinyin', expected: 'chinese-language-foundations' },
   { query: 'देवनागरी स्वर र मात्रा', expected: 'nepali-script-and-vowels' },
   { query: 'binary search algorithm complexity', expected: 'algorithms-and-data-structures' },
   { query: 'protect passwords and API keys', expected: 'cybersecurity-and-privacy-basics' },
@@ -28,6 +32,9 @@ for (const testCase of cases) {
 }
 
 assert.ok(searchKnowledge('日本語の助詞は何ですか').some((doc) => doc.id === 'japanese-language-foundations'), 'Japanese sentence queries should retrieve Japanese language notes');
+assert.ok(searchKnowledge('हिंदी में संज्ञा और क्रिया').some((doc) => doc.id === 'hindi-language-foundations'), 'Hindi queries should retrieve Hindi language notes');
+assert.ok(searchKnowledge('বাংলা ব্যাকরণ কী').some((doc) => doc.id === 'bengali-language-foundations'), 'Bengali queries should retrieve Bengali language notes');
+assert.ok(searchKnowledge('汉字和拼音').some((doc) => doc.id === 'chinese-language-foundations'), 'Chinese queries should retrieve Chinese language notes');
 assert.deepEqual(searchKnowledge('   '), []);
 assert.deepEqual(searchKnowledge('a'), [], 'single-letter Latin noise should not match every document');
 assert.ok(searchKnowledge('अ').some((doc) => doc.id === 'nepali-script-and-vowels'), 'single-character Devanagari queries must remain searchable');
