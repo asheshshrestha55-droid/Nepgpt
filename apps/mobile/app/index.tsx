@@ -265,34 +265,37 @@ export default function Home() {
     };
     const nextMessages: Message[] = [...messages, userMessage];
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
-    setBusyLabel('Connecting to NepGPT…');
+    setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
     try {
-      // Render's free service may sleep while idle. Wake it with a lightweight
-      // health request before starting the AI request's shorter timeout.
-      const healthController = new AbortController();
-      const healthTimeout = setTimeout(() => healthController.abort(), 90_000);
-      try {
-        const healthResponse = await fetch(`${API_URL}/api/health`, {
-          method: 'GET',
-          headers: { 'Cache-Control': 'no-cache' },
-          signal: healthController.signal,
-        });
-        if (!healthResponse.ok) {
-          throw new Error(`NepGPT server is temporarily unavailable (HTTP ${healthResponse.status}). Please try again shortly.`);
+      if (chatMode === 'online') {
+        // Render's free service may sleep while idle. Wake it with a lightweight
+        // health request before starting the AI request's shorter timeout.
+        const healthController = new AbortController();
+        const healthTimeout = setTimeout(() => healthController.abort(), 90_000);
+        try {
+          const healthResponse = await fetch(`${API_URL}/api/health`, {
+            method: 'GET',
+            headers: { 'Cache-Control': 'no-cache' },
+            signal: healthController.signal,
+          });
+          if (!healthResponse.ok) {
+            throw new Error(`NepGPT server is temporarily unavailable (HTTP ${healthResponse.status}). Please try again shortly.`);
+          }
+        } catch (healthError) {
+          if (healthError instanceof Error && healthError.name === 'AbortError') {
+            throw new Error('NepGPT server took too long to wake up. Please tap Send again in a minute.');
+          }
+          if (healthError instanceof TypeError) {
+            throw new Error('Could not connect to NepGPT server. Check your internet connection and try again.');
+          }
+          throw healthError;
+        } finally {
+          clearTimeout(healthTimeout);
         }
-      } catch (healthError) {
-        if (healthError instanceof Error && healthError.name === 'AbortError') {
-          throw new Error('NepGPT server took too long to wake up. Please tap Send again in a minute.');
-        }
-        if (healthError instanceof TypeError) {
-          throw new Error('Could not connect to NepGPT server. Check your internet connection and try again.');
-        }
-        throw healthError;
-      } finally {
-        clearTimeout(healthTimeout);
+        setBusyLabel('NepGPT is thinking…');
+  
       }
-      setBusyLabel('NepGPT is thinking…');
-      if (attachment && chatMode === 'offline') {
+      if (attachment && chatMode === 'offline') {      if (attachment && chatMode === 'offline') {
         let offlineReply = '';
         if (offlineVisionReady) {
           try {
