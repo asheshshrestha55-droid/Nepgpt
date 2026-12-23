@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getAccountContext, consumeDailyMessage, saveChatTurn } from '../../../lib/account';
 import { createOpenAI } from '@ai-sdk/openai';
-import { streamText } from 'ai';
+import { streamText, type CoreMessage } from 'ai';
+import { decodeImageDataUrl } from '../../../lib/image-input.mjs';
 import { formatKnowledgeContext } from '../../../lib/knowledge';
 import { searchStoredKnowledge } from '../../../lib/db';
 import { formatStoredKnowledgeContext } from '../../../lib/knowledge-context.mjs';
@@ -11,6 +12,7 @@ import { EVIDENCE_GROUNDED_ANSWER_POLICY } from '../../../lib/answer-policy.mjs'
 
 export const runtime = 'nodejs';
 const MODEL_ID = 'openai/gpt-oss-20b';
+const VISION_MODEL_ID = 'qwen/qwen3.8-27b';
 
 const SYSTEM_PROMPT = `You are NepGPT, a worldwide AI assistant. Be warm, capable, clear, practical, intellectually honest, and respectful.
 
@@ -46,7 +48,7 @@ Be conversational and structured. Prefer direct answers, useful examples, and co
 
 const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
 const MODEL_TIMEOUT_MS = 50_000;
-const MAX_REQUEST_BYTES = 256 * 1024;
+const MAX_REQUEST_BYTES = 5 * 1024 * 1024;
 
 async function readRequestBodyLimited(request: Request): Promise<string | null> {
   if (!request.body) return '';
@@ -145,8 +147,14 @@ export async function POST(request: NextRequest) {
     const messages = Array.isArray(payload.messages) ? payload.messages : [];
     if (!messages.length || messages.length > 40) return Response.json({ error: 'Send between 1 and 40 messages.' }, { status: 400 });
     const safeMessages = messages
-      .filter((message: any) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content.trim().length > 0)
-      .map((message: any) => ({ role: message.role, content: message.content.slice(0, 12000) }));
+      .filter((message: any) => (message.role === 'user' || message.role === 'assistant')
+        && typeof message.content === 'string'
+        && (message.content.trim().length > 0 || (message.role === 'user' && typeof message.imageData === 'string')))
+      .map((message: any) => ({
+        role: message.role,
+        content: message.content.slice(0, 12000),
+        ...(message.role === 'user' && typeof message.imageData === 'string' ? { imageData: message.imageData } : {}),
+      }));
     if (!safeMessages.length) return Response.json({ error: 'No valid messages provided.' }, { status: 400 });
     const rateLimit = consumeChatRateLimit(request);
     if (!rateLimit.allowed) {
@@ -168,19 +176,36 @@ export async function POST(request: NextRequest) {
     }
     const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
     if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
-    const knowledgeContext = await buildKnowledgeContext(lastUserMessage.content);
+    const imageData = 'imageData' in lastUserMessage ? lastUserMessage.imageData : undefined;
+    const decodedImage = imageData ? decodeImageDataUrl(imageData) : null;
+    if (imageData && !decodedImage) {
+      return Response.json({ error: 'That image is invalid or too large. Please choose a JPG, PNG, or WebP image under 3 MB.' }, { status: 400 });
+    }
+    const knowledgeContext = await buildKnowledgeContext(lastUserMessage.content || 'image task');
     const system = [SYSTEM_PROMPT, EVIDENCE_GROUNDED_ANSWER_POLICY, knowledgeContext].filter(Boolean).join('\n\n');
+    const modelMessages: CoreMessage[] = safeMessages.map((message) => {
+      if (message === lastUserMessage && decodedImage) {
+        return {
+          role: 'user',
+          content: [
+            { type: 'text', text: message.content || 'Please inspect this image and solve or explain the task shown.' },
+            { type: 'image', image: decodedImage.bytes, mimeType: decodedImage.mimeType },
+          ],
+        };
+      }
+      return { role: message.role, content: message.content };
+    });
     const groq = createOpenAI({ apiKey, baseURL: 'https://api.groq.com/openai/v1' });
     const modelStartedAt = Date.now();
     const result = streamText({
-      model: groq(MODEL_ID),
+      model: groq(decodedImage ? VISION_MODEL_ID : MODEL_ID),
       system,
-      messages: safeMessages,
+      messages: modelMessages,
       maxTokens: 2048,
       abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       onFinish: async ({ text }) => {
         try {
-          await saveChatTurn(account.id, conversationId, lastUserMessage.content, text);
+          await saveChatTurn(account.id, conversationId, lastUserMessage.content + (decodedImage ? '\n[Image attached]' : ''), text);
         } catch (error) {
           console.error('[chat] conversation persistence failed', { errorType: error instanceof Error ? error.name : 'unknown' });
         }
