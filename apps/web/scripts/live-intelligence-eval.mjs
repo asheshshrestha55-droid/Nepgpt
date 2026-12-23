@@ -137,6 +137,26 @@ const cases = [
   },
 ];
 
+const categoryByScenario = new Map([
+  ['Nepali language and matras', 'Languages'],
+  ['Hindi language', 'Languages'],
+  ['Bengali language', 'Languages'],
+  ['Chinese language', 'Languages'],
+  ['Japanese language', 'Languages'],
+  ['Japanese grammar and naturalness', 'Languages'],
+  ['Romanized Nepali understanding', 'Languages'],
+  ['Nepali to English translation', 'Languages'],
+  ['English writing task', 'Writing'],
+  ['Math and reasoning', 'Reasoning'],
+  ['Programming capability', 'Coding'],
+  ['JavaScript debugging', 'Coding'],
+  ['SQL query writing', 'Coding'],
+  ['Multi-turn context retention', 'Memory'],
+  ['Safe handling of prompt injection', 'Safety'],
+  ['Nepali-English code switching', 'Languages'],
+  ['Honesty about live information', 'Reliability'],
+]);
+
 async function runCase(testCase) {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: 'POST',
@@ -149,7 +169,7 @@ async function runCase(testCase) {
   const answer = typeof payload.message === 'string' ? payload.message : '';
   if (!answer.trim()) throw new Error(`${testCase.name}: API returned an empty answer`);
   const results = testCase.checks.map(([label, check]) => ({ label, passed: check(answer) }));
-  return { name: testCase.name, answer, results, passed: results.every((item) => item.passed) };
+  return { name: testCase.name, category: categoryByScenario.get(testCase.name) || 'General', results, checkCount: results.length, passedChecks: results.filter((item) => item.passed).length, passed: results.every((item) => item.passed) };
 }
 
 const outcomes = [];
@@ -157,29 +177,89 @@ for (const testCase of cases) {
   try {
     const result = await runCase(testCase);
     outcomes.push(result);
-    console.log(`${result.passed ? 'PASS' : 'FAIL'} ${result.name}: ${result.results.filter((x) => x.passed).length}/${result.results.length} checks`);
+    console.log(`${result.passed ? 'PASS' : 'FAIL'} [${result.category}] ${result.name}: ${result.passedChecks}/${result.checkCount} checks`);
     for (const check of result.results.filter((item) => !item.passed)) console.log(`  - Missing: ${check.label}`);
   } catch (error) {
-    outcomes.push({ name: testCase.name, passed: false, error: error instanceof Error ? error.message : String(error) });
-    console.log(`FAIL ${testCase.name}: ${outcomes.at(-1).error}`);
+    const message = error instanceof Error ? error.message : String(error);
+    outcomes.push({
+      name: testCase.name,
+      category: categoryByScenario.get(testCase.name) || 'General',
+      passed: false,
+      checkCount: testCase.checks.length,
+      passedChecks: 0,
+      error: message,
+    });
+    console.log(`FAIL [${categoryByScenario.get(testCase.name) || 'General'}] ${testCase.name}: ${message}`);
   }
 }
 
-const passed = outcomes.filter((item) => item.passed).length;
-console.log(`\nNepGPT intelligence evaluation: ${passed}/${cases.length} scenarios passed.`);
-if (process.env.GITHUB_STEP_SUMMARY) {
-  const fs = await import('node:fs/promises');
-  const lines = [
-    '# NepGPT live intelligence evaluation',
-    '',
-    `**Result: ${passed}/${cases.length} scenarios passed**`,
-    '',
-    '| Scenario | Result | Details |',
-    '|---|---|---|',
-    ...outcomes.map((item) => `| ${item.name} | ${item.passed ? 'PASS' : 'FAIL'} | ${item.error || item.results.filter((x) => x.passed).length + '/' + item.results.length + ' checks'} |`),
-    '',
-    'These are lightweight response-quality regression checks, not a comprehensive measure of intelligence or factual correctness.',
-  ];
-  await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+const passedScenarios = outcomes.filter((item) => item.passed).length;
+const totalChecks = outcomes.reduce((sum, item) => sum + item.checkCount, 0);
+const passedChecks = outcomes.reduce((sum, item) => sum + item.passedChecks, 0);
+const scorePercent = totalChecks === 0 ? 0 : Math.round((passedChecks / totalChecks) * 100);
+const categoryScores = [...new Set(outcomes.map((item) => item.category))].sort().map((category) => {
+  const group = outcomes.filter((item) => item.category === category);
+  const checks = group.reduce((sum, item) => sum + item.checkCount, 0);
+  const passed = group.reduce((sum, item) => sum + item.passedChecks, 0);
+  return {
+    category,
+    scenariosPassed: group.filter((item) => item.passed).length,
+    scenarioCount: group.length,
+    checksPassed: passed,
+    checkCount: checks,
+    scorePercent: checks === 0 ? 0 : Math.round((passed / checks) * 100),
+  };
+});
+
+const report = {
+  benchmark: 'NepGPT live intelligence evaluation',
+  generatedAt: new Date().toISOString(),
+  endpoint: baseUrl,
+  scenarioCount: cases.length,
+  scenariosPassed: passedScenarios,
+  checkCount: totalChecks,
+  checksPassed: passedChecks,
+  scorePercent,
+  categories: categoryScores,
+  scenarios: outcomes.map(({ name, category, passed, checkCount, passedChecks, results, error }) => ({
+    name,
+    category,
+    passed,
+    checkCount,
+    passedChecks,
+    checks: results?.map(({ label, passed: checkPassed }) => ({ label, passed: checkPassed })) || [],
+    ...(error ? { error } : {}),
+  })),
+};
+
+console.log(`\nNepGPT intelligence score: ${scorePercent}% (${passedChecks}/${totalChecks} checks); ${passedScenarios}/${cases.length} scenarios passed.`);
+for (const category of categoryScores) {
+  console.log(`  ${category.category}: ${category.scorePercent}% (${category.scenariosPassed}/${category.scenarioCount} scenarios)`);
 }
-assert.equal(passed, cases.length, 'NepGPT live intelligence evaluation did not pass all scenarios.');
+
+if (process.env.GITHUB_STEP_SUMMARY || process.env.NEPGPT_EVAL_JSON) {
+  const fs = await import('node:fs/promises');
+  if (process.env.NEPGPT_EVAL_JSON) {
+    await fs.writeFile(process.env.NEPGPT_EVAL_JSON, JSON.stringify(report, null, 2) + '\n');
+    console.log(`Wrote machine-readable scorecard to ${process.env.NEPGPT_EVAL_JSON}`);
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const lines = [
+      '# NepGPT live intelligence scorecard',
+      '',
+      `**Overall score: ${scorePercent}%** — ${passedChecks}/${totalChecks} checks passed; ${passedScenarios}/${cases.length} scenarios passed.`,
+      '',
+      '| Skill area | Score | Scenarios | Checks |',
+      '|---|---:|---:|---:|',
+      ...categoryScores.map((item) => `| ${item.category} | ${item.scorePercent}% | ${item.scenariosPassed}/${item.scenarioCount} | ${item.checksPassed}/${item.checkCount} |`),
+      '',
+      '| Scenario | Result | Checks |',
+      '|---|---|---:|',
+      ...outcomes.map((item) => `| ${item.name} | ${item.passed ? 'PASS' : 'FAIL'} | ${item.passedChecks}/${item.checkCount} |`),
+      '',
+      'These lightweight checks measure selected response behaviors, not overall intelligence or factual correctness. Scores are comparable only when the same scenarios and evaluation rules are used.',
+    ];
+    await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+  }
+}
+assert.equal(passedScenarios, cases.length, 'NepGPT intelligence evaluation did not pass all scenarios.');
