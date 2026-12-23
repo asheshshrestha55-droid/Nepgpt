@@ -24,10 +24,14 @@ export default function Home() {
 
   useEffect(() => {
     Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
-      if (cookie) {\n        const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });\n        const data = await response.json();\n        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }
+      if (cookie) {
+        const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });
+        const data = await response.json();
+        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }
         await SecureStore.deleteItemAsync(COOKIE_KEY); await SecureStore.deleteItemAsync(TOKEN_KEY);
       } else if (value) { setToken(value); return; }
-      setToken('');\n    }).catch(() => setToken('')).finally(() => setAuthReady(true));
+      setToken('');
+    }).catch(() => setToken('')).finally(() => setAuthReady(true));
   }, []);
 
   async function loadConversations(accessToken: string) {
@@ -60,7 +64,8 @@ export default function Home() {
   }
 
   async function signOut() {
-    await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});\n    await SecureStore.deleteItemAsync(COOKIE_KEY).catch(() => {});
+    await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+    await SecureStore.deleteItemAsync(COOKIE_KEY).catch(() => {});
     setToken(''); setMessages([]); setConversations([]); setPassword('');
   }
 
