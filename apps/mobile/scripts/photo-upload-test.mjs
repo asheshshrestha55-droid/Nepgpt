@@ -22,7 +22,7 @@ assert.ok(app.includes('answerTextWithOfflineVision(value)'), 'offline mode must
 assert.ok(app.includes('attachment.dataUrl'), 'online mode must send the photo to cloud vision');
 assert.ok(app.includes('showVoiceLanguages'), 'voice language choices should be tucked into a compact control');
 assert.ok(app.includes('accessibilityLabel="Add photo"') && app.includes('accessibilityLabel="Voice input"'), 'compact action icons must be accessible');
-assert.ok(app.includes('no AI API credits are used'), 'photo solving must clearly disclose no AI API usage');
+assert.ok(app.includes("chatMode === 'online' ? 'Cloud AI' : 'On this device'"), 'the selected mode must be clearly identified');
 const vision = await readFile(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
 assert.ok(vision.includes("from 'llama.rn'"), 'on-device llama.cpp runtime must be used');
 assert.ok(vision.includes('Qwen3VL-2B-Instruct-Q4_K_M.gguf'), 'a quantized Qwen vision model must be configured');
