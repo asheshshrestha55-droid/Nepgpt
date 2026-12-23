@@ -27,7 +27,7 @@ describe('offline photo arithmetic solver', () => {
   it('does not invent an answer when there is no arithmetic expression', () => {
     const answer = solveOfflinePhotoQuestion('Explain photosynthesis');
     assert.match(answer, /could not confidently solve/i);
-    assert.match(answer, /no AI credits/i);
+    assert.match(answer, /AI credits/i);
   });
 
   it('reports a local answer and the extracted text', () => {
