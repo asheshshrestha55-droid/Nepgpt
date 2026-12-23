@@ -74,6 +74,12 @@ export default function TrainingPage() {
 
   function disconnect() { sessionStorage.removeItem('nepgpt-training-token'); setToken(''); setDocs([]); setNotice('Disconnected.'); }
 
+  async function connect() {
+    const key = token.trim();
+    if (!key || busy) return;
+    await load(key);
+  }
+
   return <main style={{ minHeight: '100vh', background: '#f5f7fb', color: '#172033', padding: '28px 18px' }}>
     <div style={{ maxWidth: 1000, margin: '0 auto' }}>
       <Link href="/" style={{ color: '#52617a', textDecoration: 'none' }}>← Back to NepGPT</Link>
@@ -84,10 +90,21 @@ export default function TrainingPage() {
 
       {!token ? <section style={panel}>
         <h2>Admin access</h2><p style={{ color: '#64748b' }}>Enter the training token you will add to Render. It stays in this browser session only.</p>
-        <form onSubmit={e => { e.preventDefault(); void load(token); }} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Training admin token" style={{ ...field, flex: '1 1 250px' }} />
-          <button disabled={busy || !token} style={primary}>{busy ? 'Connecting…' : 'Connect'}</button>
-        </form>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <input
+            type="password"
+            value={token}
+            onChange={e => setToken(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void connect(); } }}
+            placeholder="Training admin token"
+            autoComplete="new-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            style={{ ...field, flex: '1 1 250px' }}
+          />
+          <button type="button" disabled={busy || !token.trim()} onClick={() => void connect()} style={primary}>{busy ? 'Connecting…' : 'Connect'}</button>
+        </div>
       </section> : <>
         <section style={panel}>
           <h2 style={{ marginTop: 0 }}>Add knowledge document</h2>
