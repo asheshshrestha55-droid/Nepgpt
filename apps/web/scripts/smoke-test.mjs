@@ -12,9 +12,37 @@ async function checkHealth() {
 }
 
 async function checkTrainingProtection() {
-  const response = await fetch(`${baseUrl}/api/training`);
-  assert.equal(response.status, 401, 'Training Studio must reject requests without an admin token');
-  console.log('PASS Training Studio rejects unauthenticated requests');
+  const requests = [
+    fetch(`${baseUrl}/api/training`),
+    fetch(`${baseUrl}/api/training`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'CI test', category: 'General knowledge', content: 'Must not be saved.' }),
+    }),
+    fetch(`${baseUrl}/api/training`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: '00000000-0000-0000-0000-000000000000', review_status: 'approved' }),
+    }),
+  ];
+  const responses = await Promise.all(requests);
+  for (const response of responses) {
+    assert.equal(response.status, 401, 'Training Studio must reject unauthenticated read and write requests');
+  }
+  console.log('PASS Training Studio protects GET, POST, and PATCH without an admin token');
+}
+
+async function checkKnowledgeCatalog() {
+  const response = await fetch(`${baseUrl}/api/knowledge`);
+  assert.equal(response.status, 200, 'knowledge catalog should return HTTP 200');
+  const body = await response.json();
+  const languageCodes = body.languages?.map((language) => language.code) ?? [];
+  for (const code of ['en', 'ne', 'hi', 'bn', 'zh', 'ja']) {
+    assert.ok(languageCodes.includes(code), `knowledge catalog should include language ${code}`);
+  }
+  assert.ok(Array.isArray(body.categories) && body.categories.length >= 7, 'knowledge catalog should include all knowledge categories');
+  assert.ok(Array.isArray(body.documents) && body.documents.length > 0, 'knowledge catalog should expose starter documents');
+  console.log('PASS knowledge catalog languages, categories, and starter documents');
 }
 
 async function checkChatValidation() {
