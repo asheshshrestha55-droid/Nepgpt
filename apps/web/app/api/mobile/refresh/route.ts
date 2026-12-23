@@ -1,6 +1,9 @@
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
+  const { consumeChatRateLimit } = await import('../../../../lib/chat-rate-limit');
+  const rateLimit = consumeChatRateLimit(request);
+  if (!rateLimit.allowed) return Response.json({ error: 'Too many refresh requests.' }, { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } });
   let body: unknown;
   try { body = await request.json(); } catch { return Response.json({ error: 'Invalid JSON.' }, { status: 400 }); }
   const cookie = body && typeof body === 'object' ? (body as { sessionCookie?: unknown }).sessionCookie : undefined;
