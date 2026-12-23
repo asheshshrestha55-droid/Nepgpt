@@ -42,6 +42,8 @@ jobs:
 
       - name: Test mobile photo upload wiring
         run: node apps/mobile/scripts/photo-upload-test.mjs
+      - name: Test offline photo arithmetic solver
+        run: npm run test:offline-photo --workspace @nepgpt/mobile
 
   web-build-and-smoke-test:
     name: Build and smoke-test web app
