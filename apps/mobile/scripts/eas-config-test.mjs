@@ -8,6 +8,7 @@ const mobilePackage = JSON.parse(await readFile(new URL('../package.json', impor
 
 assert.equal(easConfig.cli.appVersionSource, 'remote');
 assert.equal(mobilePackage.dependencies['react-native-safe-area-context'], '5.4.0');
+assert.equal(mobilePackage.dependencies['expo-linking'], '~7.1.5');
 assert.equal(easConfig.build.preview.distribution, 'internal');
 assert.equal(easConfig.build.preview.android.buildType, 'apk');
 assert.equal(easConfig.build.preview.env.EXPO_PUBLIC_API_URL, 'https://nepgpt.onrender.com');
