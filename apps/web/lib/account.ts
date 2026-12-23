@@ -26,7 +26,7 @@ export async function getAccountContext(request?: Request): Promise<AccountConte
   if (bearer) {
     try {
       const { payload } = await jwtVerify(bearer, getJwks(), {
-        issuer: process.env.NEON_AUTH_BASE_URL,
+        issuer: new URL(process.env.NEON_AUTH_BASE_URL!).origin,
       });
       if (!payload.sub || !/^[0-9a-f-]{36}$/i.test(payload.sub)) return null;
       const sql = getDatabase();
