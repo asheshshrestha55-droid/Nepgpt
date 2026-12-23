@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
       .filter((message: any) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content.trim().length > 0)
       .map((message: any) => ({ role: message.role, content: message.content.slice(0, 12000) }));
     if (!safeMessages.length) return Response.json({ error: 'No valid messages provided.' }, { status: 400 });
-    const account = await getAccountContext();
+    const account = await getAccountContext(request);
     if (!account) return Response.json({ error: 'Please sign in to use NepGPT.' }, { status: 401 });
     if (!account.isUnlimited) {
       const withinDailyLimit = await consumeDailyMessage(account.id, account.dailyMessageLimit);
