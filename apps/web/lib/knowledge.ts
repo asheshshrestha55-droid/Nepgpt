@@ -155,7 +155,6 @@ const DOCUMENTS: KnowledgeDocument[] = [
     keywords: ['planning', 'decision', 'goal', 'steps', 'organize', 'productivity', 'checklist'],
     content: 'Turn a broad goal into a specific outcome, identify constraints and dependencies, break the work into small actions, and define how success will be checked. Prioritize tasks by importance, urgency, risk, and effort. For decisions, compare realistic options against the same criteria and make assumptions explicit. For complex or risky changes, create a backup or rollback plan. Review progress and update the plan when new evidence appears.',
   },
-,
   {
     id: 'japanese-language-foundations',
     title: 'Japanese language: scripts, grammar, politeness, and learning',
@@ -175,10 +174,10 @@ function terms(value: string): string[] {
   // Japanese and Chinese normally do not separate words with spaces. Keep ordinary
   // whole-token matching for Latin and Devanagari text.
   const normalized = value.normalize('NFKC').toLocaleLowerCase();
-  const parts = normalized.match(/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]+|[\\p{L}\\p{N}]+/gu) ?? [];
+  const parts = normalized.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|[\p{L}\p{N}]+/gu) ?? [];
   const output: string[] = [];
   for (const part of parts) {
-    if (/^[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]+$/u.test(part)) {
+    if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+$/u.test(part)) {
       if (part.length <= 2) output.push(part);
       else {
         for (let index = 0; index < part.length - 1; index += 1) {
