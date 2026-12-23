@@ -83,7 +83,7 @@ async function checkChatValidation() {
     },
     {
       name: 'oversized request',
-      body: JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(260 * 1024) }] }),
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(5 * 1024 * 1024 + 1024) }] }),
       expectedStatus: 413,
       expectedError: 'Request is too large. Please shorten the conversation and try again.',
     },
