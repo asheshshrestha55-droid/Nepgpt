@@ -159,33 +159,45 @@ const DOCUMENTS: KnowledgeDocument[] = [
 ];
 
 function terms(value: string): string[] {
-  return value.toLocaleLowerCase().match(/[a-z0-9]+|[^\x00-\x7F]+/gi) ?? [];
+  // Normalize equivalent Unicode forms and compare whole tokens, not arbitrary substrings.
+  // Keep single-character Devanagari tokens (useful for vowel lessons), but ignore
+  // one-letter Latin noise such as "a" that otherwise matches nearly every document.
+  return (value.normalize('NFKC').toLocaleLowerCase().match(/[a-z0-9]+|[^\\x00-\\x7F]+/gi) ?? [])
+    .filter((term) => !/^[a-z0-9]$/i.test(term));
 }
 
 export function searchKnowledge(query: string, limit = 4): KnowledgeDocument[] {
-  const normalized = query.toLocaleLowerCase();
-  const queryTerms = [...new Set(terms(query))];
-  if (!queryTerms.length) return [];
+  const normalized = query.normalize('NFKC').toLocaleLowerCase().trim();
+  const queryTerms = [...new Set(terms(normalized))];
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 4;
+  if (!queryTerms.length || safeLimit === 0) return [];
 
   return DOCUMENTS.map((doc) => {
-    const title = doc.title.toLocaleLowerCase();
-    const category = doc.category.toLocaleLowerCase();
-    const keywords = doc.keywords.map((word) => word.toLocaleLowerCase());
-    const content = doc.content.toLocaleLowerCase();
+    const titleTerms = new Set(terms(doc.title));
+    const categoryTerms = new Set(terms(doc.category));
+    const keywordTerms = new Set(doc.keywords.flatMap(terms));
+    const contentTerms = new Set(terms(doc.content));
+    const normalizedKeywords = doc.keywords.map((word) => word.normalize('NFKC').toLocaleLowerCase());
     let score = 0;
 
     for (const term of queryTerms) {
-      if (title.includes(term)) score += 5;
-      if (category.includes(term)) score += 3;
-      if (keywords.some((word) => word.includes(term) || term.includes(word))) score += 4;
-      if (content.includes(term)) score += 1;
+      if (titleTerms.has(term)) score += 5;
+      if (categoryTerms.has(term)) score += 3;
+      if (keywordTerms.has(term)) score += 4;
+      if (contentTerms.has(term)) score += 1;
     }
-    if (normalized.includes(title)) score += 8;
+
+    // Give a modest boost to a complete multi-word title or keyword phrase.
+    if (normalized.includes(doc.title.normalize('NFKC').toLocaleLowerCase())) score += 8;
+    for (const keyword of normalizedKeywords) {
+      if (keyword.includes(' ') && normalized.includes(keyword)) score += 6;
+    }
+
     return { doc, score };
   })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
+    .slice(0, safeLimit)
     .map((item) => item.doc);
 }
 
