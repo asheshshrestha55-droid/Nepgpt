@@ -38,7 +38,6 @@ jobs:
           NEPGPT_EVAL_URL: ${{ inputs.evaluation_url }}
           NEPGPT_EVAL_TIMEOUT_MS: '90000'
           NEPGPT_EVAL_JSON: nepgpt-intelligence-scorecard.json
-          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: node apps/web/scripts/live-intelligence-eval.mjs
 
       - name: Preserve scorecard even when evaluation fails
