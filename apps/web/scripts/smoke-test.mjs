@@ -83,7 +83,28 @@ async function checkChatValidation() {
     const body = await response.json();
     assert.equal(body.error, testCase.expectedError, `${testCase.name} should return a safe validation message`);
   }
-  console.log('PASS chat rejects malformed, non-object, empty, and oversized requests');
+  const chunkedBody = JSON.stringify({
+    messages: [{ role: 'user', content: 'x'.repeat(260 * 1024) }],
+  });
+  const chunkedResponse = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(chunkedBody));
+        controller.close();
+      },
+    }),
+    duplex: 'half',
+  });
+  assert.equal(chunkedResponse.status, 413, 'oversized chunked request without content-length should return HTTP 413');
+  const chunkedResult = await chunkedResponse.json();
+  assert.equal(
+    chunkedResult.error,
+    'Request is too large. Please shorten the conversation and try again.',
+    'oversized chunked request should return a safe validation message',
+  );
+  console.log('PASS chat rejects malformed, non-object, empty, and oversized requests, including chunked bodies');
 }
 
 await checkHealth();
