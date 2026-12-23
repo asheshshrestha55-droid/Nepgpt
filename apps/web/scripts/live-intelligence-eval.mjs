@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 
 const baseUrl = (process.env.NEPGPT_EVAL_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
-const timeoutMs = Number(process.env.NEPGPT_EVAL_TIMEOUT_MS || 90000);
+const timeoutMs = Number(process.env.NEPGPT_EVAL_TIMEOUT_MS || 45000);
+const healthTimeoutMs = Number(process.env.NEPGPT_HEALTH_TIMEOUT_MS || 75000);
+const concurrency = Math.max(1, Math.min(5, Number(process.env.NEPGPT_EVAL_CONCURRENCY || 3)));
 
 const cases = [
   {
@@ -172,26 +174,39 @@ async function runCase(testCase) {
   return { name: testCase.name, category: categoryByScenario.get(testCase.name) || 'General', results, checkCount: results.length, passedChecks: results.filter((item) => item.passed).length, passed: results.every((item) => item.passed) };
 }
 
-const outcomes = [];
-for (const testCase of cases) {
-  try {
-    const result = await runCase(testCase);
-    outcomes.push(result);
-    console.log(`${result.passed ? 'PASS' : 'FAIL'} [${result.category}] ${result.name}: ${result.passedChecks}/${result.checkCount} checks`);
-    for (const check of result.results.filter((item) => !item.passed)) console.log(`  - Missing: ${check.label}`);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    outcomes.push({
-      name: testCase.name,
-      category: categoryByScenario.get(testCase.name) || 'General',
-      passed: false,
-      checkCount: testCase.checks.length,
-      passedChecks: 0,
-      error: message,
-    });
-    console.log(`FAIL [${categoryByScenario.get(testCase.name) || 'General'}] ${testCase.name}: ${message}`);
+const healthResponse = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(healthTimeoutMs) });
+if (!healthResponse.ok) throw new Error(`NepGPT health check failed: HTTP ${healthResponse.status}`);
+const health = await healthResponse.json().catch(() => ({}));
+if (health.status !== 'ok') throw new Error('NepGPT health check returned an unexpected response.');
+console.log(`Health check passed. Running ${cases.length} scenarios with concurrency ${concurrency} and ${timeoutMs}ms per request.`);
+
+const outcomes = new Array(cases.length);
+let nextIndex = 0;
+async function worker() {
+  while (true) {
+    const index = nextIndex++;
+    if (index >= cases.length) return;
+    const testCase = cases[index];
+    try {
+      const result = await runCase(testCase);
+      outcomes[index] = result;
+      console.log(`${result.passed ? 'PASS' : 'FAIL'} [${result.category}] ${result.name}: ${result.passedChecks}/${result.checkCount} checks`);
+      for (const check of result.results.filter((item) => !item.passed)) console.log(`  - Missing: ${check.label}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      outcomes[index] = {
+        name: testCase.name,
+        category: categoryByScenario.get(testCase.name) || 'General',
+        passed: false,
+        checkCount: testCase.checks.length,
+        passedChecks: 0,
+        error: message,
+      };
+      console.log(`FAIL [${categoryByScenario.get(testCase.name) || 'General'}] ${testCase.name}: ${message}`);
+    }
   }
 }
+await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, () => worker()));
 
 const passedScenarios = outcomes.filter((item) => item.passed).length;
 const totalChecks = outcomes.reduce((sum, item) => sum + item.checkCount, 0);
