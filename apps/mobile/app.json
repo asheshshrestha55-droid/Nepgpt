@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "NepGPT",
-    "slug": "nepgpt",
+    "slug": "negpt",
+    "owner": "asheshshresthas-team",
     "scheme": "nepgpt",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,6 +17,11 @@
     },
     "plugins": [
       "expo-router"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "92ab7685-b39e-411f-a566-0a8f3d1fbf5b"
+      }
+    }
   }
 }
