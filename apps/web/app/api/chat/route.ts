@@ -4,6 +4,7 @@ import { streamText } from 'ai';
 import { formatKnowledgeContext } from '../../../lib/knowledge';
 import { searchStoredKnowledge } from '../../../lib/db';
 import { formatStoredKnowledgeContext } from '../../../lib/knowledge-context.mjs';
+import { consumeChatRateLimit } from '../../../lib/chat-rate-limit';
 
 export const runtime = 'nodejs';
 const MODEL_ID = 'openai/gpt-oss-20b';
@@ -144,6 +145,13 @@ export async function POST(request: NextRequest) {
       .filter((message: any) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content.trim().length > 0)
       .map((message: any) => ({ role: message.role, content: message.content.slice(0, 12000) }));
     if (!safeMessages.length) return Response.json({ error: 'No valid messages provided.' }, { status: 400 });
+    const rateLimit = consumeChatRateLimit(request);
+    if (!rateLimit.allowed) {
+      return Response.json(
+        { error: 'You are sending messages too quickly. Please wait before trying again.' },
+        { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } },
+      );
+    }
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });

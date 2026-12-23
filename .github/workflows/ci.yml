@@ -92,6 +92,9 @@ jobs:
       - name: Test knowledge search ranking
         run: node --experimental-strip-types apps/web/scripts/knowledge-search-test.mjs
 
+      - name: Test chat API rate limiter
+        run: node --experimental-strip-types apps/web/scripts/chat-rate-limit-test.mjs
+
       - name: Test critical API protections
         run: node apps/web/scripts/smoke-test.mjs
 
