@@ -1,4 +1,4 @@
-import { getKnowledgeCatalog } from '@/lib/knowledge';
+import { getKnowledgeCatalog } from '../../../lib/knowledge';
 
 export const runtime = 'nodejs';
 
