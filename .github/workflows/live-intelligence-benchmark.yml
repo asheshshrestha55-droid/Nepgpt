@@ -20,7 +20,7 @@ jobs:
   live-intelligence-evaluation:
     name: Evaluate deployed NepGPT
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -36,7 +36,9 @@ jobs:
       - name: Run live intelligence benchmark
         env:
           NEPGPT_EVAL_URL: ${{ inputs.evaluation_url }}
-          NEPGPT_EVAL_TIMEOUT_MS: '90000'
+          NEPGPT_EVAL_TIMEOUT_MS: '45000'
+          NEPGPT_HEALTH_TIMEOUT_MS: '75000'
+          NEPGPT_EVAL_CONCURRENCY: '3'
           NEPGPT_EVAL_JSON: nepgpt-intelligence-scorecard.json
         run: node apps/web/scripts/live-intelligence-eval.mjs
 
