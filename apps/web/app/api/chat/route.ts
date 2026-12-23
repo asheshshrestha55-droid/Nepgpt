@@ -147,13 +147,6 @@ export async function POST(request: NextRequest) {
       .filter((message: any) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content.trim().length > 0)
       .map((message: any) => ({ role: message.role, content: message.content.slice(0, 12000) }));
     if (!safeMessages.length) return Response.json({ error: 'No valid messages provided.' }, { status: 400 });
-    const account = await getAccountContext(request);
-    if (!account) return Response.json({ error: 'Please sign in to use NepGPT.' }, { status: 401 });
-    if (!account.isUnlimited) {
-      const withinDailyLimit = await consumeDailyMessage(account.id, account.dailyMessageLimit);
-      if (!withinDailyLimit) return Response.json({ error: `Daily message limit reached (${account.dailyMessageLimit}). Try again tomorrow or ask an administrator for unlimited access.` }, { status: 429 });
-    }
-    const conversationId = typeof payload.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(payload.conversationId) ? payload.conversationId : randomUUID();
     const rateLimit = consumeChatRateLimit(request);
     if (!rateLimit.allowed) {
       return Response.json(
@@ -161,6 +154,13 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } },
       );
     }
+    const account = await getAccountContext(request);
+    if (!account) return Response.json({ error: 'Please sign in to use NepGPT.' }, { status: 401 });
+    if (!account.isUnlimited) {
+      const withinDailyLimit = await consumeDailyMessage(account.id, account.dailyMessageLimit);
+      if (!withinDailyLimit) return Response.json({ error: `Daily message limit reached (${account.dailyMessageLimit}). Try again tomorrow or ask an administrator for unlimited access.` }, { status: 429 });
+    }
+    const conversationId = typeof payload.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(payload.conversationId) ? payload.conversationId : randomUUID();
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });
