@@ -38,6 +38,17 @@
           "photosPermission": "Allow NepGPT to choose a photo so it can help solve or explain the task shown.",
           "cameraPermission": "Allow NepGPT to take a photo so it can help solve or explain the task shown."
         }
+      ],
+      [
+        "rn-mlkit-ocr",
+        {
+          "ocrModels": [
+            "latin",
+            "devanagari",
+            "japanese"
+          ],
+          "ocrUseBundled": true
+        }
       ]
     ],
     "extra": {
