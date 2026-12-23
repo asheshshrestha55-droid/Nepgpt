@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     SELECT m.id, m.role, m.content, m.created_at
     FROM nepgpt_messages m
     INNER JOIN nepgpt_conversations c ON c.id = m.conversation_id
-    WHERE c.id = ${id}::uuid AND c.user_id = ${account.id}::uuid
+    WHERE c.id = ${id}::uuid AND c.user_id = ${account.id}::uuid AND m.user_id = ${account.id}::uuid
     ORDER BY m.created_at ASC
     LIMIT 500
   `;
