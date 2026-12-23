@@ -156,6 +156,27 @@ const DOCUMENTS: KnowledgeDocument[] = [
     content: 'Turn a broad goal into a specific outcome, identify constraints and dependencies, break the work into small actions, and define how success will be checked. Prioritize tasks by importance, urgency, risk, and effort. For decisions, compare realistic options against the same criteria and make assumptions explicit. For complex or risky changes, create a backup or rollback plan. Review progress and update the plan when new evidence appears.',
   },
   {
+    id: 'hindi-language-foundations',
+    title: 'Hindi language: Devanagari, grammar, and respectful usage',
+    category: 'Education and science',
+    keywords: ['Hindi', 'हिंदी', 'हिन्दी', 'हिंदी व्याकरण', 'देवनागरी', 'मात्रा', 'स्वर', 'व्यंजन', 'हिंदी भाषा', 'हिन्दुस्तानी', 'हिंदी सीखें'],
+    content: 'Standard Hindi is commonly written in Devanagari. The script combines consonants, independent vowels, dependent vowel signs (matras), and conjunct consonants; the visible position of a matra does not always match its spoken order, as with ि in कि. Hindi clauses commonly use subject–object–verb order and postpositions follow the noun phrase they relate to. Nouns and many adjectives show grammatical gender and number agreement; verb forms can reflect gender, number, tense, aspect, and politeness. तू, तुम, and आप differ in familiarity and respect, and आप generally takes respectful agreement. Hindi vocabulary and pronunciation vary by region and register, and everyday speech may include Urdu or English vocabulary. For translation, preserve register and gender/number cues where context supplies them; do not infer a speaker’s identity or relationship without evidence. Distinguish standard Hindi from related regional languages rather than treating all North Indian speech as Hindi.',
+  },
+  {
+    id: 'bengali-language-foundations',
+    title: 'Bengali language: script, grammar, and pronunciation',
+    category: 'Education and science',
+    keywords: ['Bengali', 'Bangla', 'বাংলা', 'বাংলা ভাষা', 'বাংলা ব্যাকরণ', 'বর্ণমালা', 'স্বরবর্ণ', 'ব্যঞ্জনবর্ণ', 'কার', 'বাংলা শেখা'],
+    content: 'Bengali (Bangla) is written in the Bengali-Assamese script, with independent vowels, consonants, vowel signs, and conjunct forms. Vowel signs attach to consonants and may appear before, after, above, or below them in writing. Standard Bengali generally uses subject–object–verb order and postpositions. It does not have grammatical gender in the way Hindi does, so third-person pronouns do not distinguish he and she. Pronouns and verb forms express levels of familiarity and respect; forms such as তুমি and আপনি are not interchangeable in every situation. Bengali pronunciation and vocabulary vary across Bangladesh, West Bengal, and other communities; distinguish standard written forms from regional varieties. Preserve names, honorifics, and tone in translation, and explain regional alternatives when relevant.',
+  },
+  {
+    id: 'chinese-language-foundations',
+    title: 'Chinese language: characters, tones, and Mandarin grammar',
+    category: 'Education and science',
+    keywords: ['Chinese', 'Mandarin', '中文', '汉语', '漢語', '普通话', '普通話', '汉字', '漢字', '拼音', 'pinyin', '声调', '聲調', 'Chinese grammar'],
+    content: 'Modern written Chinese uses characters (汉字/漢字). Simplified characters are standard in mainland China and Singapore, while traditional characters are used in Taiwan, Hong Kong, and some other communities; follow the user’s requested variety. Mandarin pronunciation is commonly taught with Hanyu Pinyin and four main lexical tones plus a neutral tone. Tone and pronunciation matter because different words can share similar syllables. Basic Mandarin clauses commonly follow subject–verb–object order. Verbs do not conjugate for person or grammatical tense as English verbs do; time expressions and aspect particles such as 了, 过/過, and 着/著 help express temporal and aspectual meaning, with context determining interpretation. Measure words are normally used between numerals or demonstratives and nouns, for example 一个学生 (yí ge xuésheng). Word order, particles, and context carry important grammatical information. Chinese includes many varieties; Mandarin is not synonymous with every Chinese language. For translation, preserve aspect, politeness, context, and regional character conventions rather than translating each character mechanically.',
+  },
+  {
     id: 'japanese-language-foundations',
     title: 'Japanese language: scripts, grammar, politeness, and learning',
     category: 'Education and science',
