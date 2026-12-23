@@ -71,6 +71,7 @@ export async function searchStoredKnowledge(query: string, limit = 4) {
       ) DESC
     LIMIT ${safeLimit}
   `;
+}
 
 export function isTrainingAuthorized(request: Request) {
   const expected = process.env.NEPGPT_ADMIN_TOKEN;
