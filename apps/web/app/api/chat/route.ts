@@ -1,4 +1,6 @@
 import { NextRequest } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import { getAccountContext, consumeDailyMessage, saveChatTurn } from '../../../lib/account';
 import { createOpenAI } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { formatKnowledgeContext } from '../../../lib/knowledge';
@@ -138,7 +140,7 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return Response.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
     }
-    const payload = body as { messages?: unknown; stream?: unknown };
+    const payload = body as { messages?: unknown; stream?: unknown; conversationId?: unknown };
     const messages = Array.isArray(payload.messages) ? payload.messages : [];
     if (!messages.length || messages.length > 40) return Response.json({ error: 'Send between 1 and 40 messages.' }, { status: 400 });
     const safeMessages = messages
@@ -152,12 +154,20 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } },
       );
     }
+    const account = await getAccountContext(request);
+    if (!account) return Response.json({ error: 'Please sign in to use NepGPT.' }, { status: 401 });
+    if (!account.isUnlimited) {
+      const withinDailyLimit = await consumeDailyMessage(account.id, account.dailyMessageLimit);
+      if (!withinDailyLimit) return Response.json({ error: `Daily message limit reached (${account.dailyMessageLimit}). Try again tomorrow or ask an administrator for unlimited access.` }, { status: 429 });
+    }
+    const conversationId = typeof payload.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(payload.conversationId) ? payload.conversationId : randomUUID();
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });
     }
     const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
-    const knowledgeContext = lastUserMessage ? await buildKnowledgeContext(lastUserMessage.content) : '';
+    if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
+    const knowledgeContext = await buildKnowledgeContext(lastUserMessage.content);
     const system = knowledgeContext ? `${SYSTEM_PROMPT}\n\n${knowledgeContext}` : SYSTEM_PROMPT;
     const groq = createOpenAI({ apiKey, baseURL: 'https://api.groq.com/openai/v1' });
     const modelStartedAt = Date.now();
@@ -167,6 +177,13 @@ export async function POST(request: NextRequest) {
       messages: safeMessages,
       maxTokens: 2048,
       abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      onFinish: async ({ text }) => {
+        try {
+          await saveChatTurn(account.id, conversationId, lastUserMessage.content, text);
+        } catch (error) {
+          console.error('[chat] conversation persistence failed', { errorType: error instanceof Error ? error.name : 'unknown' });
+        }
+      },
       onError: ({ error }) => {
         console.error('[chat] model stream failed', {
           durationMs: Date.now() - modelStartedAt,
@@ -179,9 +196,9 @@ export async function POST(request: NextRequest) {
       console.info('[chat] non-stream response completed', {
         durationMs: Date.now() - modelStartedAt,
       });
-      return Response.json({ message });
+      return Response.json({ message, conversationId });
     }
-    return result.toDataStreamResponse();
+    return result.toDataStreamResponse({ headers: { 'X-NepGPT-Conversation-Id': conversationId } });
   } catch (error) {
     console.error('[chat] request failed', {
       errorType: error instanceof Error ? error.name : 'unknown',
