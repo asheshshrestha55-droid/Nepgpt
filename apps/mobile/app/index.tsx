@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import * as Speech from 'expo-speech';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string; imageData?: string };
+type PhotoAttachment = { uri: string; dataUrl: string };
 type Conversation = { id: string; title: string };
 type VoiceLanguage = { code: string; label: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
@@ -26,6 +29,7 @@ function createConversationId() {
 
 export default function Home() {
   const [text, setText] = useState('');
+  const [attachment, setAttachment] = useState<PhotoAttachment | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState(createConversationId);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -131,7 +135,7 @@ export default function Home() {
   async function signOut() {
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     await SecureStore.deleteItemAsync(COOKIE_KEY).catch(() => {});
-    setToken(''); setMessages([]); setConversations([]); setPassword('');
+    setToken(''); setMessages([]); setConversations([]); setPassword(''); setAttachment(null);
     void Speech.stop();
     ExpoSpeechRecognitionModule.abort();
   }
@@ -142,7 +146,48 @@ export default function Home() {
     if (!response.ok) { setError('Could not load that conversation.'); return; }
     const data = await response.json();
     setConversationId(id);
+    setAttachment(null);
     setMessages((data.messages || []).map((m: any) => ({ id: String(m.id), role: m.role, content: m.content })));
+  }
+
+  async function pickPhoto(source: 'camera' | 'library') {
+    setError('');
+    try {
+      const permission = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setError(source === 'camera'
+          ? 'Camera permission is needed to take a photo. You can enable it in phone settings.'
+          : 'Photo library permission is needed to choose an image. You can enable it in phone settings.');
+        return;
+      }
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.65 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.65 });
+      if (result.canceled || !result.assets?.[0]) return;
+      const processed = await ImageManipulator.manipulateAsync(
+        result.assets[0].uri,
+        [{ resize: { width: 1600 } }],
+        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      if (!processed.base64 || processed.base64.length > 4_194_304) {
+        setError('This photo is too large. Please choose a smaller image.');
+        return;
+      }
+      setAttachment({ uri: processed.uri, dataUrl: `data:image/jpeg;base64,${processed.base64}` });
+    } catch {
+      setError('Could not open that photo. Please try another image.');
+    }
+  }
+
+  function addPhoto() {
+    if (busy) return;
+    Alert.alert('Add a photo', 'Take a new photo or choose one from your gallery.', [
+      { text: 'Take photo', onPress: () => { void pickPhoto('camera'); } },
+      { text: 'Choose from gallery', onPress: () => { void pickPhoto('library'); } },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   async function startListening() {
@@ -185,10 +230,16 @@ export default function Home() {
 
   async function send() {
     const value = text.trim();
-    if (!value || busy || !token) return;
+    if ((!value && !attachment) || busy || !token) return;
     if (isListening) ExpoSpeechRecognitionModule.stop();
-    const nextMessages: Message[] = [...messages, { id: String(Date.now()), role: 'user', content: value }];
-    setMessages(nextMessages); setText(''); setError(''); setVoiceError(''); setBusy(true);
+    const userMessage: Message = {
+      id: String(Date.now()),
+      role: 'user',
+      content: value || 'Please inspect this photo and solve or explain the task shown.',
+      ...(attachment ? { imageUri: attachment.uri, imageData: attachment.dataUrl } : {}),
+    };
+    const nextMessages: Message[] = [...messages, userMessage];
+    setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     try {
       const accessToken = await refreshAccessToken();
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
@@ -204,7 +255,7 @@ export default function Home() {
             Authorization: `Bearer ${accessToken}`,
             Connection: 'close',
           },
-          body: JSON.stringify({ messages: nextMessages.map(({ role, content }) => ({ role, content })), stream: false, conversationId }),
+          body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && message.imageData ? { imageData: message.imageData } : {}) })), stream: false, conversationId }),
           signal: controller.signal,
         });
         data = await response.json().catch(() => ({}));
@@ -227,7 +278,7 @@ export default function Home() {
 
   function newChat() {
     setConversationId(createConversationId());
-    setMessages([]); setError('');
+    setMessages([]); setError(''); setAttachment(null);
     void Speech.stop();
   }
 
@@ -287,13 +338,14 @@ export default function Home() {
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
             <Text style={{ fontSize: 30, color: '#f3f6ff', fontWeight: '800', textAlign: 'center' }}>What can I help you with?</Text>
             <Text style={{ color: '#9ba7bb', marginTop: 12 }}>Your conversations are saved to your account.</Text>
-            <Text style={{ color: '#78869e', marginTop: 8, textAlign: 'center' }}>Choose a language, tap the microphone, and speak.</Text>
+            <Text style={{ color: '#78869e', marginTop: 8, textAlign: 'center' }}>Speak, type a question, or upload a photo of a task.</Text>
           </View>
         ) : (
           <FlatList style={{ flex: 1, marginTop: 12 }} data={messages} keyExtractor={message => message.id} renderItem={({ item }) => (
             <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
               <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
               <Text style={{ color: '#f3f6ff', lineHeight: 22 }}>{item.content}</Text>
+              {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: 220, height: 160, borderRadius: 10, marginTop: 10, backgroundColor: '#090d18' }} />}
               {item.role === 'assistant' && <Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable>}
             </View>
           )} />
@@ -302,16 +354,24 @@ export default function Home() {
         {isListening && <Text style={{ color: '#b9adff', marginVertical: 7 }}>● Listening… speak now, then tap Stop.</Text>}
         {!!voiceError && <Text style={{ color: '#ffbd83', marginVertical: 7 }}>{voiceError}</Text>}
         {!!error && <Text style={{ color: '#ff9b9b', marginVertical: 8 }}>{error}</Text>}
-        <View style={{ flexDirection: 'row', gap: 9, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Message or speak to NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
-          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} style={{ backgroundColor: isListening ? '#6b3346' : '#282348', borderRadius: 10, paddingHorizontal: 13, paddingVertical: 12 }}>
+        {!!attachment && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, marginBottom: 8, backgroundColor: '#111a2a', borderRadius: 12, borderWidth: 1, borderColor: '#51448e' }}>
+          <Image source={{ uri: attachment.uri }} style={{ width: 58, height: 58, borderRadius: 8 }} />
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Photo ready</Text><Text style={{ color: '#9ba7bb', fontSize: 11 }}>NepGPT will read and solve the task in it.</Text></View>
+          <Pressable onPress={() => setAttachment(null)}><Text style={{ color: '#ffb0b0', padding: 8 }}>Remove</Text></Pressable>
+        </View>}
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
+          <Pressable onPress={addPhoto} disabled={busy} style={{ backgroundColor: '#282348', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 12 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>📷</Text>
+          </Pressable>
+          <TextInput value={text} onChangeText={setText} placeholder="Ask or describe the photo..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
+          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} style={{ backgroundColor: isListening ? '#6b3346' : '#282348', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{isListening ? 'Stop' : '🎙'}</Text>
           </Pressable>
-          <Pressable onPress={send} disabled={busy || !text.trim()} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
           </Pressable>
         </View>
-        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Voice recognition and speech use services available on your device. Some languages may require downloads.</Text>
+        <Text style={{ color: '#68758c', fontSize: 10, textAlign: 'center', marginTop: 10 }}>Photo questions use Groq vision and may use your AI usage allowance. Images are processed for the reply and are not stored as image files in chat history.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
