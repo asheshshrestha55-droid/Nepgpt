@@ -41,11 +41,11 @@ jobs:
           npm run start --workspace @nepgpt/web > /tmp/nepgpt-web.log 2>&1 &
           echo $! > /tmp/nepgpt-web.pid
 
-      - name: Check health endpoint
+      - name: Wait for web app health endpoint
         run: |
           for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:3000/api/health; then
-              echo
+            if curl --fail --silent http://127.0.0.1:3000/api/health > /dev/null; then
+              echo "NepGPT web server is ready."
               exit 0
             fi
             sleep 2
@@ -53,6 +53,9 @@ jobs:
           echo "Health endpoint did not become ready. Server log:"
           cat /tmp/nepgpt-web.log
           exit 1
+
+      - name: Test critical API protections
+        run: node apps/web/scripts/smoke-test.mjs
 
       - name: Stop web app
         if: always()
