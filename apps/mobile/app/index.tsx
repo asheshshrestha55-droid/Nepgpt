@@ -176,15 +176,46 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
-      if (cookie) {
-        const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });
-        const data = await response.json();
-        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }
-        await SecureStore.deleteItemAsync(COOKIE_KEY); await SecureStore.deleteItemAsync(TOKEN_KEY);
-      } else if (value) { setToken(value); return; }
-      setToken('');
-    }).catch(() => setToken('')).finally(() => setAuthReady(true));
+      if (!cookie) {
+        if (active) setToken(value || '');
+        return;
+      }
+
+      // A temporary network outage must not erase a valid saved session or
+      // leave the Android launch screen waiting forever.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(`${API_URL}/api/mobile/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionCookie: cookie }),
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && typeof data.token === 'string') {
+          await SecureStore.setItemAsync(TOKEN_KEY, data.token);
+          if (active) setToken(data.token);
+          return;
+        }
+        // Only clear credentials when the server explicitly rejects the cookie.
+        if (response.status === 401 || response.status === 403) {
+          await SecureStore.deleteItemAsync(COOKIE_KEY);
+          await SecureStore.deleteItemAsync(TOKEN_KEY);
+          if (active) setToken('');
+          return;
+        }
+        if (active) setToken(value || '');
+      } catch {
+        // Keep the last access token and refresh cookie for the next attempt.
+        if (active) setToken(value || '');
+      } finally {
+        clearTimeout(timeout);
+      }
+    }).catch(() => { if (active) setToken(''); }).finally(() => { if (active) setAuthReady(true); });
+    return () => { active = false; };
   }, []);
 
   async function loadConversations(accessToken: string) {
@@ -362,6 +393,7 @@ export default function Home() {
     const nextMessages: Message[] = [...messages, userMessage];
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
+    let requestTimeout: ReturnType<typeof setTimeout> | null = null;
     try {
       if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
       if (attachment && chatMode === 'offline') {
@@ -393,11 +425,11 @@ export default function Home() {
       // every message can stall an otherwise healthy chat request on cold starts.
       let accessToken = token;
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 75_000);
+      // Keep the abort timer alive until the entire streamed response has been read.
+      requestTimeout = setTimeout(() => controller.abort(), 75_000);
       let response: Response;
       let data: any;
-      try {
-        const result = await withDeadline((async () => {
+      const result = await withDeadline((async () => {
           const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId });
           const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
@@ -423,8 +455,7 @@ export default function Home() {
           const chatData = chatResponse.ok ? null : await chatResponse.json().catch(() => ({}));
           return { response: chatResponse, data: chatData };
         })(), 78_000, 'NepGPT did not return a reply within 78 seconds. Check your connection and try again.');
-        response = result.response; data = result.data;
-      } finally { clearTimeout(timeout); }
+      response = result.response; data = result.data;
       if (response.status === 401) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       if (!response.ok) throw new Error(data?.error || 'NepGPT could not answer. Please try again.');
       const responseConversationId = response.headers.get('X-NepGPT-Conversation-Id') || data?.conversationId;
@@ -450,7 +481,11 @@ export default function Home() {
       setError(timedOut
         ? 'NepGPT took too long to respond. Please check your internet and try again.'
         : err instanceof Error ? err.message : 'Connection failed. Please try again.');
-    } finally { setBusy(false); setBusyLabel('NepGPT is thinking…'); }
+    } finally {
+      if (requestTimeout) clearTimeout(requestTimeout);
+      setBusy(false);
+      setBusyLabel('NepGPT is thinking…');
+    }
   }
 
   function newChat() {

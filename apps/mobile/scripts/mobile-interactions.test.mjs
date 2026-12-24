@@ -21,6 +21,13 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
   });
+  it('preserves saved sessions during temporary network failures at launch', () => {
+    assert.match(source, /A temporary network outage must not erase a valid saved session/);
+    assert.match(source, /controller\.abort\(\), 10_000/);
+    assert.match(source, /response\.status === 401 \|\| response\.status === 403/);
+    assert.match(source, /Keep the last access token and refresh cookie for the next attempt/);
+    assert.match(source, /finally\(\(\) => \{ if \(active\) setAuthReady\(true\); \}\)/);
+  });
   it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
     assert.match(source, /controller\.abort\(\), 12_000/);
@@ -31,7 +38,10 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /chatResponse = await makeChatRequest\(accessToken\)/);
     assert.ok(source.includes("expoFetch(`${API_URL}/api/chat`, {"), 'streaming chat fetch must retain its request options object');
     assert.match(source, /within 78 seconds/);
-    assert.match(source, /controller\.abort\(\), 75_000/);
+    assert.match(source, /requestTimeout = setTimeout\(\(\) => controller\.abort\(\), 75_000\)/);
+    const streamRead = source.indexOf('readAiSdkTextStream(response');
+    const timeoutCleanup = source.indexOf('if (requestTimeout) clearTimeout(requestTimeout)');
+    assert.ok(streamRead >= 0 && timeoutCleanup > streamRead, 'the chat timeout must remain active until the response stream is fully consumed');
     assert.match(source, /stream: true/);
     assert.match(source, /fetch as expoFetch } from 'expo\/fetch'/);
     assert.match(source, /readAiSdkTextStream\(response/);

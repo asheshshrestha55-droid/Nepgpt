@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: nepgpt-android-apk-${{ github.ref }}
@@ -26,7 +26,9 @@ jobs:
   build-apk:
     name: Build installable Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    permissions:
+      contents: read
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -71,13 +73,41 @@ jobs:
           echo '--- Expo Gradle plugin resolution ---'
           node -p "require.resolve('expo-modules-autolinking/package.json', { paths: [require.resolve('expo/package.json')] })"
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Build release APK
+        timeout-minutes: 25
         working-directory: apps/mobile/android
         env:
           EXPO_PUBLIC_API_URL: https://nepgpt.onrender.com
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          # Limit concurrent Gradle work to reduce memory pressure on shared runners.
+          # A shell timeout prevents a silent Gradle hang from occupying the runner indefinitely.
+          # Ship a compact 64-bit APK first; this avoids compiling unused x86 and 32-bit native variants.
+          timeout --signal=TERM --kill-after=1m 24m ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace -PreactNativeArchitectures=arm64-v8a
+
+      - name: Collect Gradle diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p android-build-diagnostics
+          echo '--- Gradle daemon logs ---' > android-build-diagnostics/summary.txt
+          find ~/.gradle/daemon -type f -name '*.out.log' -print -exec tail -n 250 {} \; >> android-build-diagnostics/summary.txt 2>/dev/null || true
+          echo '--- Disk usage ---' >> android-build-diagnostics/summary.txt
+          df -h >> android-build-diagnostics/summary.txt || true
+          echo '--- Memory ---' >> android-build-diagnostics/summary.txt
+          free -h >> android-build-diagnostics/summary.txt || true
+
+      - name: Upload Gradle diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NepGPT-Android-Build-Diagnostics
+          path: android-build-diagnostics/summary.txt
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify APK exists and is signed
         shell: bash
@@ -96,8 +126,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  publish-release:
+    name: Publish verified Android APK
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: NepGPT-Android-APK
+          path: release-apk
+
       - name: Publish APK download release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nepgpt-android-${{ github.run_number }}
@@ -109,7 +152,7 @@ jobs:
             Android may ask you to allow installs from the browser or file manager.
 
             This is an early direct-distribution build, not a Google Play release.
-          files: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          files: release-apk/app-release.apk
           draft: false
           prerelease: true
           generate_release_notes: false
