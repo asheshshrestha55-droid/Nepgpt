@@ -15,6 +15,7 @@ type LocalLlamaContext = Awaited<ReturnType<typeof initLlama>>;
 
 let activeContext: LocalLlamaContext | null = null;
 let multimodalReady = false;
+let contextInitialization: Promise<LocalLlamaContext> | null = null;
 
 function paths() {
   return { model: `${MODEL_DIRECTORY}${MODEL_FILE}`, projector: `${MODEL_DIRECTORY}${PROJECTOR_FILE}` };
@@ -68,21 +69,50 @@ export async function downloadOfflineVisionModel(onProgress: ProgressCallback): 
 
 async function getVisionContext(): Promise<LocalLlamaContext> {
   if (activeContext && multimodalReady) return activeContext;
-  const files = paths();
-  if (!(await getOfflineVisionModelStatus()).ready) throw new Error('Download the advanced offline vision model first.');
-  const context = await initLlama({ model: files.model, n_ctx: 4096, n_batch: 512, n_gpu_layers: 0, ctx_shift: false });
-  const initialized = await context.initMultimodal({ path: files.projector, use_gpu: false });
-  if (!initialized || !(await context.isMultimodalEnabled())) {
-    throw new Error('This phone could not initialize the offline image-understanding model.');
+  if (contextInitialization) return contextInitialization;
+
+  contextInitialization = (async () => {
+    const files = paths();
+    if (!(await getOfflineVisionModelStatus()).ready) {
+      throw new Error('Download the advanced offline vision model first.');
+    }
+
+    let context: LocalLlamaContext | null = null;
+    try {
+      // Keep CPU memory use bounded for a mobile device.
+      context = await initLlama({
+        model: files.model,
+        n_ctx: 2048,
+        n_batch: 128,
+        n_gpu_layers: 0,
+        ctx_shift: false,
+      });
+      const initialized = await context.initMultimodal({ path: files.projector, use_gpu: false });
+      if (!initialized || !(await context.isMultimodalEnabled())) {
+        throw new Error('The native runtime could not initialize the image projector.');
+      }
+      const support = await context.getMultimodalSupport();
+      if (!support.vision) {
+        throw new Error('The installed model does not expose image understanding on this device.');
+      }
+
+      activeContext = context;
+      multimodalReady = true;
+      return context;
+    } catch (error) {
+      // A failed projector setup must not leave a half-initialized native context
+      // allocated; otherwise the next attempt can fail from memory pressure.
+      if (context) await context.release().catch(() => {});
+      const detail = error instanceof Error ? error.message : 'unknown native runtime error';
+      throw new Error(`Advanced offline AI could not start on this phone: ${detail}`);
+    }
+  })();
+
+  try {
+    return await contextInitialization;
+  } finally {
+    contextInitialization = null;
   }
-  const support = await context.getMultimodalSupport();
-  if (!support.vision) {
-    await context.releaseMultimodal();
-    throw new Error('The installed offline model does not expose image understanding on this device.');
-  }
-  activeContext = context;
-  multimodalReady = true;
-  return context;
 }
 
 export async function answerPhotoWithOfflineVision(imageUri: string, question: string): Promise<string> {
