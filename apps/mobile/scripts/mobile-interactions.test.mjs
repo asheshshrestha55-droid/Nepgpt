@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 const source = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8');
+const offlineVisionSource = readFileSync(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
 describe('Android chat interaction reliability contracts', () => {
   it('renders formatted Markdown and makes AI responses copyable/selectable', () => {
     assert.match(source, /from 'react-native-markdown-display'/);
@@ -12,6 +13,14 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /Clipboard\.setStringAsync\(content\)/);
     assert.match(source, /copiedMessageId === item\.id \? 'Copied' : 'Copy'/);
     assert.match(source, /accessibilityLabel="Copy AI response"/);
+  });
+  it('cleans up and serializes advanced offline model initialization', () => {
+    assert.match(offlineVisionSource, /let contextInitialization: Promise<LocalLlamaContext> \| null = null/);
+    assert.match(offlineVisionSource, /if \(contextInitialization\) return contextInitialization/);
+    assert.match(offlineVisionSource, /n_ctx: 2048/);
+    assert.match(offlineVisionSource, /n_batch: 128/);
+    assert.match(offlineVisionSource, /context\.release\(\)/);
+    assert.match(offlineVisionSource, /contextInitialization = null/);
   });
   it('uses an in-app photo menu with camera and gallery actions', () => {
     assert.match(source, /<Modal visible={showAttachmentMenu}/);
