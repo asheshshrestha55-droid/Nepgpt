@@ -47,6 +47,17 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /accessibilityLabel="Send message"/);
     assert.match(source, /accessibilityLabel="Voice input"/);
   });
+  it('supports persistent dark and light appearance modes', () => {
+    assert.match(source, /useState<'dark' \| 'light'>\('dark'\)/);
+    assert.match(source, /getItemAsync\('nepgpt_theme_mode'\)/);
+    assert.match(source, /setItemAsync\('nepgpt_theme_mode', themeMode\)/);
+    assert.match(source, /setThemeMode\(isDark \? 'light' : 'dark'\)/);
+    assert.match(source, /Switch to light mode/);
+    assert.match(source, /Switch to dark mode/);
+    assert.match(source, /background: '#ffffff'/);
+    assert.match(source, /background: '#000000'/);
+    assert.match(source, /colorScheme=\{isDark \? "dark" : "light"\}/);
+  });
   it('uses an in-app photo menu with camera and gallery actions', () => {
     assert.match(source, /<Modal visible={showAttachmentMenu}/);
     assert.match(source, /pickPhoto\('camera'\)/);
