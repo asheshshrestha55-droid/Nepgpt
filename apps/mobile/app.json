@@ -13,10 +13,18 @@
       "bundleIdentifier": "com.nepgpt.app",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow NepGPT to convert your speech into text.",
+        "NSMicrophoneUsageDescription": "Allow NepGPT to use your microphone for voice messages."
       }
     },
     "android": {
-      "package": "com.nepgpt.app"
+      "package": "com.nepgpt.app",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -70,6 +78,12 @@
       "eas": {
         "projectId": "92ab7685-b39e-411f-a566-0a8f3d1fbf5b"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/92ab7685-b39e-411f-a566-0a8f3d1fbf5b"
     }
   }
 }

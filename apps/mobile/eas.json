@@ -12,7 +12,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://nepgpt.onrender.com"
       },
-      "node": "22.16.0"
+      "node": "22.16.0",
+      "channel": "preview"
     },
     "ios-simulator": {
       "distribution": "internal",
@@ -22,7 +23,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://nepgpt.onrender.com"
       },
-      "node": "22.16.0"
+      "node": "22.16.0",
+      "channel": "ios-simulator"
     },
     "production": {
       "android": {
@@ -31,7 +33,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://nepgpt.onrender.com"
       },
-      "node": "22.16.0"
+      "node": "22.16.0",
+      "channel": "production"
     }
   }
 }
