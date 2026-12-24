@@ -21,8 +21,10 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
   });
-  it('removes the long separate health warm-up and bounds the chat request', () => {
+  it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
+    assert.match(source, /controller\.abort\(\), 60_000/);
+    assert.match(source, /withDeadline\(refreshAccessToken\(\), 65_000/);
     assert.ok(source.includes("fetch(`${API_URL}/api/chat`, {"), 'chat fetch must retain its request options object');
     assert.match(source, /within 78 seconds/);
     assert.match(source, /controller\.abort\(\), 75_000/);
