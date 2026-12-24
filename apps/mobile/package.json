@@ -31,7 +31,7 @@
     "llama.rn": "^0.13.0",
     "expo-file-system": "~18.1.11",
     "expo-clipboard": "~7.1.5",
-    "react-native-markdown-display": "^7.0.2"
+    "@ronradtke/react-native-markdown-display": "^9.0.3"
   },
   "devDependencies": {
     "@types/react": "~19.0.10",
