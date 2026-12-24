@@ -92,6 +92,13 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
   return answers;
 }
 
+export function solveOfflineTextQuestion(question: string): string | null {
+  const answers = extractArithmeticAnswers(question);
+  if (!answers.length) return null;
+  const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
+  return `Solved on your device — no AI credits used:\n\n${solutions}\n\nThis basic offline solver handles arithmetic expressions without downloading or starting the advanced AI model.`;
+}
+
 export function solveOfflinePhotoQuestion(recognizedText: string): string {
   const text = recognizedText.trim();
   if (!text) {
