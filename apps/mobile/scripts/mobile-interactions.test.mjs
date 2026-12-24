@@ -23,8 +23,12 @@ describe('Android chat interaction reliability contracts', () => {
   });
   it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
-    assert.match(source, /controller\.abort\(\), 60_000/);
-    assert.match(source, /withDeadline\(refreshAccessToken\(\), 65_000/);
+    assert.match(source, /controller\.abort\(\), 12_000/);
+    assert.doesNotMatch(source, /withDeadline\(refreshAccessToken\(\), 65_000/);
+    assert.match(source, /if \(chatResponse\.status === 401\)/);
+    assert.match(source, /withDeadline\(\s*refreshAccessToken\(\),\s*15_000/);
+    assert.ok(source.indexOf('let chatResponse = await makeChatRequest(accessToken)') < source.indexOf('if (chatResponse.status === 401)'), 'send the chat request before attempting token refresh');
+    assert.match(source, /chatResponse = await makeChatRequest\(accessToken\)/);
     assert.ok(source.includes("fetch(`${API_URL}/api/chat`, {"), 'chat fetch must retain its request options object');
     assert.match(source, /within 78 seconds/);
     assert.match(source, /controller\.abort\(\), 75_000/);
