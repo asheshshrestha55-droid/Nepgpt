@@ -4,8 +4,8 @@ import { extractArithmeticAnswers, solveOfflinePhotoQuestion, solveOfflineTextQu
 
 describe('offline photo arithmetic solver', () => {
   it('solves basic text arithmetic locally without requiring the AI model', () => {
-    assert.match(solveOfflineTextQuestion('2 + 2') || '', /2 \\+ 2 = 4/);
-    assert.match(solveOfflineTextQuestion('What is 125 × 24?') || '', /125 \\* 24 = 3000/);
+    assert.match(solveOfflineTextQuestion('2 + 2') || '', /2 \+ 2 = 4/);
+    assert.match(solveOfflineTextQuestion('What is 125 × 24?') || '', /125 \* 24 = 3000/);
     assert.equal(solveOfflineTextQuestion('Explain photosynthesis'), null);
   });
   it('solves basic arithmetic and respects operator precedence', () => {
