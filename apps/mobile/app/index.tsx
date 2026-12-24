@@ -129,6 +129,7 @@ export default function Home() {
   const [offlineVisionReady, setOfflineVisionReady] = useState(false);
   const [offlineVisionDownloading, setOfflineVisionDownloading] = useState(false);
   const [offlineVisionProgress, setOfflineVisionProgress] = useState(0);
+  const [copiedMessageId, setCopiedMessageId] = useState('');
 
   useSpeechRecognitionEvent('start', () => {
     if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
@@ -205,6 +206,15 @@ export default function Home() {
     void getOfflineVisionModelStatus().then((status) => { if (active) setOfflineVisionReady(status.ready); }).catch(() => {});
     return () => { active = false; };
   }, []);
+
+  async function copyReply(messageId: string, content: string) {
+    try {
+      await Clipboard.setStringAsync(content);
+      setCopiedMessageId(messageId);
+    } catch {
+      setError('Could not copy this answer. Please try selecting the text and copying again.');
+    }
+  }
 
   async function installOfflineVisionModel() {
     if (offlineVisionDownloading || offlineVisionReady) return;
@@ -518,6 +528,13 @@ export default function Home() {
             <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
               <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
               <Markdown
+                rules={{
+                  text: (node) => (
+                    <Text key={node.key} selectable>
+                      {node.content}
+                    </Text>
+                  ),
+                }}
                 style={{
                   body: { color: '#f3f6ff', fontSize: 15, lineHeight: 23 },
                   heading1: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginTop: 10, marginBottom: 6 },
@@ -539,7 +556,7 @@ export default function Home() {
                 {item.content}
               </Markdown>
               {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: 220, height: 160, borderRadius: 10, marginTop: 10, backgroundColor: '#090d18' }} />}
-              {item.role === 'assistant' && <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Pressable onPress={() => void Clipboard.setStringAsync(item.content)} accessibilityRole="button" accessibilityLabel="Copy AI response" style={{ alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#202b40', borderRadius: 8 }}><Text style={{ color: '#c5cee0', fontSize: 12 }}>Copy</Text></Pressable><Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable></View>}
+              {item.role === 'assistant' && <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Pressable onPress={() => void copyReply(item.id, item.content)} accessibilityRole="button" accessibilityLabel="Copy AI response" style={{ alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#202b40', borderRadius: 8 }}><Text style={{ color: '#c5cee0', fontSize: 12 }}>{copiedMessageId === item.id ? 'Copied' : 'Copy'}</Text></Pressable><Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable></View>}
             </View>
           )} />
         )}
