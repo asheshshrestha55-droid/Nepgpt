@@ -8,6 +8,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { withDeadline } from '../src/requestDeadline';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
 type PhotoAttachment = { uri: string; dataUrl: string };
@@ -26,17 +27,6 @@ function createConversationId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
     const random = Math.floor(Math.random() * 16);
     return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
-}
-
-
-function withDeadline<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
-    promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
   });
 }
 
@@ -231,7 +221,6 @@ export default function Home() {
   }
 
   function addPhoto() {
-    if (busy) return;
     Alert.alert('Add a photo', 'Take a new photo or choose one from your gallery.', [
       { text: 'Take photo', onPress: () => { void pickPhoto('camera'); } },
       { text: 'Choose from gallery', onPress: () => { void pickPhoto('library'); } },
@@ -240,7 +229,7 @@ export default function Home() {
   }
 
   async function startListening() {
-    if (isListening || busy) return;
+    if (isListening) return;
     setVoiceError('');
     setError('');
     try {
@@ -248,7 +237,7 @@ export default function Home() {
         setVoiceError('Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
         return;
       }
-      await Speech.stop();
+      void Speech.stop().catch(() => {});
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
         setVoiceError('Microphone permission is required. Allow it in your phone settings to use voice input.');
@@ -297,11 +286,15 @@ export default function Home() {
         const healthController = new AbortController();
         const healthTimeout = setTimeout(() => healthController.abort(), 90_000);
         try {
-          const healthResponse = await fetch(`${API_URL}/api/health`, {
-            method: 'GET',
-            headers: { 'Cache-Control': 'no-cache' },
-            signal: healthController.signal,
-          });
+          const healthResponse = await withDeadline(
+            fetch(`${API_URL}/api/health`, {
+              method: 'GET',
+              headers: { 'Cache-Control': 'no-cache' },
+              signal: healthController.signal,
+            }),
+            95_000,
+            'NepGPT server took too long to wake up. Please tap Send again in a minute.',
+          );
           if (!healthResponse.ok) {
             throw new Error(`NepGPT server is temporarily unavailable (HTTP ${healthResponse.status}). Please try again shortly.`);
           }
@@ -372,7 +365,7 @@ export default function Home() {
       if (data.conversationId) setConversationId(data.conversationId);
       setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: data.message }]);
       speakReply(data.message);
-      void loadConversations(token);
+      void loadConversations(accessToken);
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout/i.test(err.message));
       setError(timedOut
@@ -465,18 +458,21 @@ export default function Home() {
             {offlineVisionDownloading && <View style={{ height: 3, backgroundColor: '#202a3d', borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: `${offlineVisionProgress}%`, backgroundColor: '#a99aff' }} /></View>}
           </Pressable>
         )}
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
-          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 9, borderRadius: 18, borderWidth: 1, borderColor: '#35415a', backgroundColor: '#111a2a' }}>
+          <Pressable onPress={addPhoto} accessibilityRole="button" accessibilityLabel="Add photo" hitSlop={10} style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#282348' }}>
+            <Text style={{ color: '#d8d0ff', fontSize: 25, lineHeight: 29 }}>＋</Text>
+          </Pressable>
+          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', paddingHorizontal: 5, paddingVertical: 8, maxHeight: 110, minHeight: 42 }} />
+          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} accessibilityRole="button" accessibilityLabel={isListening ? 'Stop voice input' : 'Start voice input'} accessibilityState={{ selected: isListening }} hitSlop={10} style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#633044' : '#282348', borderWidth: 1, borderColor: isListening ? '#ff9bb0' : '#51448e' }}>
+            <Text style={{ color: isListening ? '#ffb4c4' : '#d8d0ff', fontSize: 19 }}>🎙</Text>
+          </Pressable>
+          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" hitSlop={6} style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: busy || (!text.trim() && !attachment) ? '#514b78' : '#8a79ff' }}>
+            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{busy ? '…' : '↑'}</Text>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 3 }}>
-          <Pressable onPress={addPhoto} disabled={busy} accessibilityLabel="Add photo"><Text style={{ color: '#b9adff', fontSize: 19 }}>＋</Text></Pressable>
-          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} accessibilityLabel="Voice input"><Text style={{ color: isListening ? '#ff9bb0' : '#b9adff', fontSize: 18 }}>🎙</Text></Pressable>
-          <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityLabel="Choose voice language"><Text style={{ color: '#b9adff', fontSize: 17 }}>文A</Text></Pressable>
-          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityLabel="Toggle spoken replies"><Text style={{ color: '#b9adff', fontSize: 17 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
-          <Text style={{ color: '#68758c', fontSize: 10 }}>{voiceLanguage}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 18, paddingTop: 7 }}>
+          <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityRole="button" accessibilityLabel="Choose voice language" hitSlop={8}><Text style={{ color: '#b9adff', fontSize: 13 }}>文A · {voiceLanguage}</Text></Pressable>
+          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityRole="button" accessibilityLabel="Toggle spoken replies" hitSlop={8}><Text style={{ color: '#b9adff', fontSize: 17 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
         </View>
         {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
           {voiceLanguages.map(language => (
