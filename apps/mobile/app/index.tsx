@@ -64,14 +64,19 @@ export default function Home() {
   useSpeechRecognitionEvent('error', (event) => {
     setIsListening(false);
     if (event.error !== 'aborted') {
-      const message = event.error === 'language-not-supported'
-        ? 'This phone does not currently support speech recognition for the selected language. Install its speech language pack or choose another language.'
-        : event.error === 'not-allowed'
-          ? 'Microphone or speech permission was not granted. Enable it in your phone settings to use voice input.'
-          : event.error === 'service-not-allowed'
-            ? 'No speech recognition service is available. Enable Google Speech Services or another speech service on this phone.'
-            : 'Voice input could not start. Please try again.';
-      setVoiceError(message);
+      const messages: Record<string, string> = {
+        'language-not-supported': 'This phone does not support speech recognition for the selected language. Install its speech language pack or choose another language.',
+        'not-allowed': 'Microphone permission was not granted. Enable microphone access in your phone settings.',
+        'service-not-allowed': 'No speech recognition service is available. Install or enable Google Speech Services on this phone.',
+        'audio-capture': 'Android could not access the microphone. Close other apps using the microphone and check app permissions.',
+        'network': 'The speech service could not connect. Check your internet connection and try again.',
+        'no-speech': 'No speech was detected. Tap the microphone and speak after the Listening indicator appears.',
+        'busy': 'The phone speech recognizer is busy. Wait a moment and try again.',
+        'too-many-requests': 'The speech service is receiving too many requests. Wait a moment and try again.',
+      };
+      const explanation = messages[event.error] || 'Voice input could not start. Please try again.';
+      const detail = typeof event.message === 'string' && event.message.trim() ? ` Details: ${event.message.trim()}` : ` (code: ${event.error})`;
+      setVoiceError(`${explanation}${detail}`);
     }
   });
 
