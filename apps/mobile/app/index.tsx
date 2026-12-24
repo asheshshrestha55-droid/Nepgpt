@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Alert } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import * as Speech from 'expo-speech';
@@ -58,30 +58,49 @@ export default function Home() {
   const [voiceLanguages, setVoiceLanguages] = useState<VoiceLanguage[]>(REQUIRED_VOICE_LANGUAGES);
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(true);
   const [isListening, setIsListening] = useState(false);
+  const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const voiceStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [chatMode, setChatMode] = useState<'online' | 'offline'>('online');
   const [showVoiceLanguages, setShowVoiceLanguages] = useState(false);
   const [offlineVisionReady, setOfflineVisionReady] = useState(false);
   const [offlineVisionDownloading, setOfflineVisionDownloading] = useState(false);
   const [offlineVisionProgress, setOfflineVisionProgress] = useState(0);
 
-  useSpeechRecognitionEvent('start', () => { setIsListening(true); setVoiceError(''); });
-  useSpeechRecognitionEvent('end', () => setIsListening(false));
+  useSpeechRecognitionEvent('start', () => {
+    if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
+    voiceStartTimer.current = null;
+    setVoiceStarting(false); setIsListening(true); setVoiceError('');
+  });
+  useSpeechRecognitionEvent('end', () => {
+    if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
+    voiceStartTimer.current = null;
+    setVoiceStarting(false); setIsListening(false);
+  });
   useSpeechRecognitionEvent('result', (event) => {
     const transcript = event.results[0]?.transcript?.trim();
     if (transcript) setText(transcript);
   });
   useSpeechRecognitionEvent('error', (event) => {
-    setIsListening(false);
+    if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
+    voiceStartTimer.current = null;
+    setVoiceStarting(false); setIsListening(false);
     if (event.error !== 'aborted') {
-      const message = event.error === 'language-not-supported'
-        ? 'This phone does not currently support speech recognition for the selected language. Install its speech language pack or choose another language.'
-        : event.error === 'not-allowed'
-          ? 'Microphone or speech permission was not granted. Enable it in your phone settings to use voice input.'
-          : event.error === 'service-not-allowed'
-            ? 'No speech recognition service is available. Enable Google Speech Services or another speech service on this phone.'
-            : 'Voice input could not start. Please try again.';
-      setVoiceError(message);
+      const messages: Record<string, string> = {
+        'language-not-supported': 'This phone does not support speech recognition for the selected language. Install its speech language pack or choose another language.',
+        'not-allowed': 'Microphone permission was not granted. Enable microphone access in your phone settings.',
+        'service-not-allowed': 'No speech recognition service is available. Install or enable Google Speech Services on this phone.',
+        'audio-capture': 'Android could not access the microphone. Close other apps using the microphone and check app permissions.',
+        'network': 'The speech service could not connect. Check your internet connection and try again.',
+        'no-speech': 'No speech was detected. Tap the microphone and speak after the Listening indicator appears.',
+        'busy': 'The phone speech recognizer is busy. Wait a moment and try again.',
+        'too-many-requests': 'The speech service is receiving too many requests. Wait a moment and try again.',
+      };
+      const explanation = messages[event.error] || 'Voice input could not start. Please try again.';
+      const detail = typeof event.message === 'string' && event.message.trim() ? ` Details: ${event.message.trim()}` : ` (code: ${event.error})`;
+      setVoiceError(`${explanation}${detail}`);
     }
   });
 
@@ -95,7 +114,7 @@ export default function Home() {
         .map((code) => ({ code, label: code }));
       setVoiceLanguages([...REQUIRED_VOICE_LANGUAGES, ...extras]);
     }).catch(() => {});
-    return () => { active = false; void Speech.stop(); };
+    return () => { active = false; if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current); void Speech.stop(); ExpoSpeechRecognitionModule.abort(); };
   }, []);
 
   useEffect(() => {
@@ -163,7 +182,7 @@ export default function Home() {
     // Token refresh is part of sending a message, so it must not be able
     // to leave the composer spinning indefinitely before the chat timeout.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    const timeout = setTimeout(() => controller.abort(), 60_000);
     try {
       const response = await fetch(`${API_URL}/api/mobile/refresh`, {
         method: 'POST',
@@ -200,7 +219,7 @@ export default function Home() {
   }
 
   async function pickPhoto(source: 'camera' | 'library') {
-    setError('');
+    setShowAttachmentMenu(false); setPhotoBusy(true); setError('');
     try {
       const permission = source === 'camera'
         ? await ImagePicker.requestCameraPermissionsAsync()
@@ -227,43 +246,38 @@ export default function Home() {
       setAttachment({ uri: processed.uri, dataUrl: `data:image/jpeg;base64,${processed.base64}` });
     } catch {
       setError('Could not open that photo. Please try another image.');
-    }
+    } finally { setPhotoBusy(false); }
   }
 
-  function addPhoto() {
-    if (busy) return;
-    Alert.alert('Add a photo', 'Take a new photo or choose one from your gallery.', [
-      { text: 'Take photo', onPress: () => { void pickPhoto('camera'); } },
-      { text: 'Choose from gallery', onPress: () => { void pickPhoto('library'); } },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  }
+  function addPhoto() { setError(''); setShowAttachmentMenu(true); }
 
   async function startListening() {
-    if (isListening || busy) return;
-    setVoiceError('');
-    setError('');
+    if (isListening || voiceStarting) return;
+    setVoiceError(''); setError(''); setVoiceStarting(true);
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setVoiceStarting(false);
         setVoiceError('Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
         return;
       }
-      await Speech.stop();
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      await withDeadline(Promise.resolve(Speech.stop()), 5_000, 'Audio service did not stop. Please try again.');
+      const permission = await withDeadline(ExpoSpeechRecognitionModule.requestPermissionsAsync(), 15_000, 'Microphone permission request timed out. Check Android app permissions and try again.');
       if (!permission.granted) {
+        setVoiceStarting(false);
         setVoiceError('Microphone permission is required. Allow it in your phone settings to use voice input.');
         return;
       }
-      ExpoSpeechRecognitionModule.start({
-        lang: voiceLanguage,
-        interimResults: true,
-        continuous: false,
-        maxAlternatives: 1,
-        addsPunctuation: true,
-      });
-    } catch {
-      setIsListening(false);
-      setVoiceError('Could not access the microphone. Please check app permissions and try again.');
+      if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
+      voiceStartTimer.current = setTimeout(() => {
+        voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
+        setVoiceError('The microphone did not start. Check microphone permission and Google Speech Services, then try again.');
+        ExpoSpeechRecognitionModule.abort();
+      }, 10_000);
+      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true });
+    } catch (err) {
+      if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
+      voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
+      setVoiceError(err instanceof Error ? err.message : 'Could not access the microphone. Check app permissions and try again.');
     }
   }
 
@@ -291,34 +305,7 @@ export default function Home() {
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
     try {
-      if (chatMode === 'online') {
-        // Render's free service may sleep while idle. Wake it with a lightweight
-        // health request before starting the AI request's shorter timeout.
-        const healthController = new AbortController();
-        const healthTimeout = setTimeout(() => healthController.abort(), 90_000);
-        try {
-          const healthResponse = await fetch(`${API_URL}/api/health`, {
-            method: 'GET',
-            headers: { 'Cache-Control': 'no-cache' },
-            signal: healthController.signal,
-          });
-          if (!healthResponse.ok) {
-            throw new Error(`NepGPT server is temporarily unavailable (HTTP ${healthResponse.status}). Please try again shortly.`);
-          }
-        } catch (healthError) {
-          if (healthError instanceof Error && healthError.name === 'AbortError') {
-            throw new Error('NepGPT server took too long to wake up. Please tap Send again in a minute.');
-          }
-          if (healthError instanceof TypeError) {
-            throw new Error('Could not connect to NepGPT server. Check your internet connection and try again.');
-          }
-          throw healthError;
-        } finally {
-          clearTimeout(healthTimeout);
-        }
-        setBusyLabel('NepGPT is thinking…');
-  
-      }
+      if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
       if (attachment && chatMode === 'offline') {
         let offlineReply = '';
         if (offlineVisionReady) {
@@ -344,15 +331,15 @@ export default function Home() {
         speakReply(offlineReply);
         return;
       }
-      const accessToken = await withDeadline(refreshAccessToken(), 25_000, 'Signing in took too long. Please check your connection and try again.');
+      const accessToken = await withDeadline(refreshAccessToken(), 65_000, 'NepGPT server took too long to wake up. Please try again in a minute.');
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 65_000);
+      const timeout = setTimeout(() => controller.abort(), 75_000);
       let response: Response;
       let data: any;
       try {
-        await withDeadline((async () => {
-          response = await fetch(`${API_URL}/api/chat`, {
+        const result = await withDeadline((async () => {
+          const chatResponse = await fetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -362,19 +349,19 @@ export default function Home() {
             body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId }),
             signal: controller.signal,
           });
-          data = await response.json().catch(() => ({}));
-        })(), 68_000, 'NepGPT did not return a reply in time. Please try again.');
-      } finally {
-        clearTimeout(timeout);
-      }
+          const chatData = await chatResponse.json().catch(() => ({}));
+          return { response: chatResponse, data: chatData };
+        })(), 78_000, 'NepGPT did not return a reply within 78 seconds. Check your connection and try again.');
+        response = result.response; data = result.data;
+      } finally { clearTimeout(timeout); }
       if (response.status === 401) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       if (!response.ok) throw new Error(data.error || 'NepGPT could not answer. Please try again.');
       if (data.conversationId) setConversationId(data.conversationId);
       setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: data.message }]);
       speakReply(data.message);
-      void loadConversations(token);
+      void loadConversations(accessToken);
     } catch (err) {
-      const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout/i.test(err.message));
+      const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout|too long|within 78 seconds/i.test(err.message));
       setError(timedOut
         ? 'NepGPT took too long to respond. Please check your internet and try again.'
         : err instanceof Error ? err.message : 'Connection failed. Please try again.');
@@ -467,17 +454,18 @@ export default function Home() {
         )}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
           <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
-          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
+          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 3 }}>
-          <Pressable onPress={addPhoto} disabled={busy} accessibilityLabel="Add photo"><Text style={{ color: '#b9adff', fontSize: 19 }}>＋</Text></Pressable>
-          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={busy} accessibilityLabel="Voice input"><Text style={{ color: isListening ? '#ff9bb0' : '#b9adff', fontSize: 18 }}>🎙</Text></Pressable>
-          <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityLabel="Choose voice language"><Text style={{ color: '#b9adff', fontSize: 17 }}>文A</Text></Pressable>
-          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityLabel="Toggle spoken replies"><Text style={{ color: '#b9adff', fontSize: 17 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
-          <Text style={{ color: '#68758c', fontSize: 10 }}>{voiceLanguage}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 6 }}>
+          <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e', opacity: photoBusy ? 0.55 : 1 }}><Text style={{ color: '#d7ceff', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
+          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" accessibilityHint={isListening ? 'Tap to stop voice input' : 'Tap to start voice input'} hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#4b2639' : '#20213b', borderWidth: 1, borderColor: isListening ? '#a94e70' : '#51448e', opacity: voiceStarting ? 0.65 : 1 }}><Text style={{ color: isListening ? '#ff9bb0' : '#d7ceff', fontSize: 21 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
+          <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityRole="button" accessibilityLabel="Choose voice language" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 16 }}>文A</Text></Pressable>
+          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityRole="button" accessibilityLabel="Toggle spoken replies" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 19 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
+          <Text style={{ color: '#9aa6bb', fontSize: 11 }}>{voiceLanguage}</Text>
         </View>
+        {voiceStarting && <Text style={{ color: '#b9adff', fontSize: 11, textAlign: 'center', marginTop: 4 }}>Starting microphone…</Text>}
         {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
           {voiceLanguages.map(language => (
             <Pressable key={language.code} onPress={() => { setVoiceLanguage(language.code); setVoiceError(''); setShowVoiceLanguages(false); void Speech.stop(); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 15, marginRight: 6, backgroundColor: voiceLanguage === language.code ? '#51448e' : '#111a2b' }}>
@@ -487,6 +475,18 @@ export default function Home() {
         </ScrollView>}
         <Text style={{ color: '#68758c', fontSize: 9, textAlign: 'center', marginTop: 5 }}>{chatMode === 'online' ? 'Online uses internet and your AI usage allowance.' : 'Offline stays on your phone; advanced answers need the one-time model download.'}</Text>
       </KeyboardAvoidingView>
+      <Modal visible={showAttachmentMenu} transparent animationType="fade" onRequestClose={() => setShowAttachmentMenu(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.62)' }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setShowAttachmentMenu(false)} accessibilityLabel="Close photo options" />
+          <View style={{ backgroundColor: '#121a2b', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, borderWidth: 1, borderColor: '#34415a' }}>
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginBottom: 6 }}>Add a photo</Text>
+            <Text style={{ color: '#9ba7bb', fontSize: 13, marginBottom: 16 }}>Choose how to add the question or task.</Text>
+            <Pressable onPress={() => void pickPhoto('camera')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#282348', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Take a photo</Text></Pressable>
+            <Pressable onPress={() => void pickPhoto('library')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#202b40', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Choose from gallery</Text></Pressable>
+            <Pressable onPress={() => setShowAttachmentMenu(false)} accessibilityRole="button" style={{ padding: 13, alignItems: 'center' }}><Text style={{ color: '#b9adff', fontWeight: '700' }}>Cancel</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
