@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
+import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
@@ -515,9 +516,9 @@ export default function Home() {
           <FlatList style={{ flex: 1, marginTop: 12 }} data={messages} keyExtractor={message => message.id} renderItem={({ item }) => (
             <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
               <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
-              <Text style={{ color: '#f3f6ff', lineHeight: 22 }}>{item.content}</Text>
+              <Text selectable style={{ color: '#f3f6ff', lineHeight: 22 }}>{item.content}</Text>
               {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: 220, height: 160, borderRadius: 10, marginTop: 10, backgroundColor: '#090d18' }} />}
-              {item.role === 'assistant' && <Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable>}
+              {item.role === 'assistant' && <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Pressable onPress={() => void Clipboard.setStringAsync(item.content)} accessibilityRole="button" accessibilityLabel="Copy AI response" style={{ alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#202b40', borderRadius: 8 }}><Text style={{ color: '#c5cee0', fontSize: 12 }}>Copy</Text></Pressable><Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable></View>}
             </View>
           )} />
         )}
