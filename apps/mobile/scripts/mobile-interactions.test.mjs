@@ -14,6 +14,14 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /copiedMessageId === item\.id \? 'Copied' : 'Copy'/);
     assert.match(source, /accessibilityLabel="Copy AI response"/);
   });
+  it('keeps on-device tools available when sign-in refresh cannot reach the server', () => {
+    assert.match(source, /const \[localOfflineAccess, setLocalOfflineAccess\] = useState\(false\)/);
+    assert.match(source, /setLocalOfflineAccess\(true\)/);
+    assert.match(source, /if \(!token && !localOfflineAccess\) return/);
+    assert.match(source, /Use Offline Tools Without Signing In/);
+    assert.match(source, /if \(chatMode === 'online' && !token\)/);
+    assert.match(source, /if \(token && !localOfflineAccess\) void loadConversations\(token\)/);
+  });
   it('cleans up and serializes advanced offline model initialization', () => {
     assert.match(offlineVisionSource, /let contextInitialization: Promise<LocalLlamaContext> \| null = null/);
     assert.match(offlineVisionSource, /if \(contextInitialization\) return contextInitialization/);
