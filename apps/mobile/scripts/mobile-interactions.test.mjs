@@ -31,7 +31,10 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /chatResponse = await makeChatRequest\(accessToken\)/);
     assert.ok(source.includes("expoFetch(`${API_URL}/api/chat`, {"), 'streaming chat fetch must retain its request options object');
     assert.match(source, /within 78 seconds/);
-    assert.match(source, /controller\.abort\(\), 75_000/);
+    assert.match(source, /requestTimeout = setTimeout\(\(\) => controller\.abort\(\), 75_000\)/);
+    const streamRead = source.indexOf('readAiSdkTextStream(response');
+    const timeoutCleanup = source.indexOf('if (requestTimeout) clearTimeout(requestTimeout)');
+    assert.ok(streamRead >= 0 && timeoutCleanup > streamRead, 'the chat timeout must remain active until the response stream is fully consumed');
     assert.match(source, /stream: true/);
     assert.match(source, /fetch as expoFetch } from 'expo\/fetch'/);
     assert.match(source, /readAiSdkTextStream\(response/);
