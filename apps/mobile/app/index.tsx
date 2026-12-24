@@ -176,15 +176,46 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
-      if (cookie) {
-        const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });
-        const data = await response.json();
-        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }
-        await SecureStore.deleteItemAsync(COOKIE_KEY); await SecureStore.deleteItemAsync(TOKEN_KEY);
-      } else if (value) { setToken(value); return; }
-      setToken('');
-    }).catch(() => setToken('')).finally(() => setAuthReady(true));
+      if (!cookie) {
+        if (active) setToken(value || '');
+        return;
+      }
+
+      // A temporary network outage must not erase a valid saved session or
+      // leave the Android launch screen waiting forever.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(`${API_URL}/api/mobile/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionCookie: cookie }),
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && typeof data.token === 'string') {
+          await SecureStore.setItemAsync(TOKEN_KEY, data.token);
+          if (active) setToken(data.token);
+          return;
+        }
+        // Only clear credentials when the server explicitly rejects the cookie.
+        if (response.status === 401 || response.status === 403) {
+          await SecureStore.deleteItemAsync(COOKIE_KEY);
+          await SecureStore.deleteItemAsync(TOKEN_KEY);
+          if (active) setToken('');
+          return;
+        }
+        if (active) setToken(value || '');
+      } catch {
+        // Keep the last access token and refresh cookie for the next attempt.
+        if (active) setToken(value || '');
+      } finally {
+        clearTimeout(timeout);
+      }
+    }).catch(() => { if (active) setToken(''); }).finally(() => { if (active) setAuthReady(true); });
+    return () => { active = false; };
   }, []);
 
   async function loadConversations(accessToken: string) {
