@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 const source = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8');
 describe('Android chat interaction reliability contracts', () => {
+  it('renders formatted Markdown and makes AI responses copyable/selectable', () => {
+    assert.match(source, /from 'react-native-markdown-display'/);
+    assert.match(source, /<Markdown[\\s\\S]*?{item\\.content}[\\s\\S]*?<\\/Markdown>/);
+    assert.match(source, /selectable style=/);
+    assert.match(source, /from 'expo-clipboard'/);
+    assert.match(source, /Clipboard\\.setStringAsync\\(item\\.content\\)/);
+    assert.match(source, /accessibilityLabel="Copy AI response"/);
+  });
   it('uses an in-app photo menu with camera and gallery actions', () => {
     assert.match(source, /<Modal visible={showAttachmentMenu}/);
     assert.match(source, /pickPhoto\('camera'\)/);
