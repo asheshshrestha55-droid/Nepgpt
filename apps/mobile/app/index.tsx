@@ -362,6 +362,7 @@ export default function Home() {
     const nextMessages: Message[] = [...messages, userMessage];
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
+    let requestTimeout: ReturnType<typeof setTimeout> | null = null;
     try {
       if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
       if (attachment && chatMode === 'offline') {
@@ -393,7 +394,8 @@ export default function Home() {
       // every message can stall an otherwise healthy chat request on cold starts.
       let accessToken = token;
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 75_000);
+      // Keep the abort timer alive until the entire streamed response has been read.
+      requestTimeout = setTimeout(() => controller.abort(), 75_000);
       let response: Response;
       let data: any;
       try {
@@ -423,8 +425,7 @@ export default function Home() {
           const chatData = chatResponse.ok ? null : await chatResponse.json().catch(() => ({}));
           return { response: chatResponse, data: chatData };
         })(), 78_000, 'NepGPT did not return a reply within 78 seconds. Check your connection and try again.');
-        response = result.response; data = result.data;
-      } finally { clearTimeout(timeout); }
+      response = result.response; data = result.data;
       if (response.status === 401) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       if (!response.ok) throw new Error(data?.error || 'NepGPT could not answer. Please try again.');
       const responseConversationId = response.headers.get('X-NepGPT-Conversation-Id') || data?.conversationId;
@@ -450,7 +451,11 @@ export default function Home() {
       setError(timedOut
         ? 'NepGPT took too long to respond. Please check your internet and try again.'
         : err instanceof Error ? err.message : 'Connection failed. Please try again.');
-    } finally { setBusy(false); setBusyLabel('NepGPT is thinking…'); }
+    } finally {
+      if (requestTimeout) clearTimeout(requestTimeout);
+      setBusy(false);
+      setBusyLabel('NepGPT is thinking…');
+    }
   }
 
   function newChat() {
