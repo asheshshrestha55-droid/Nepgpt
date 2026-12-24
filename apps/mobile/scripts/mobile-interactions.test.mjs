@@ -33,7 +33,7 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /within 78 seconds/);
     assert.match(source, /controller\.abort\(\), 75_000/);
     assert.match(source, /stream: true/);
-    assert.match(source, /fetch as expoFetch from 'expo\/fetch'/);
+    assert.match(source, /fetch as expoFetch } from 'expo\/fetch'/);
     assert.match(source, /readAiSdkTextStream\(response/);
     assert.match(source, /reader\.read\(\)/);
     assert.match(source, /kind === '0'/);
