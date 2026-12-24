@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import Markdown from 'react-native-markdown-display';
 import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
@@ -516,7 +517,27 @@ export default function Home() {
           <FlatList style={{ flex: 1, marginTop: 12 }} data={messages} keyExtractor={message => message.id} renderItem={({ item }) => (
             <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
               <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
-              <Text selectable style={{ color: '#f3f6ff', lineHeight: 22 }}>{item.content}</Text>
+              <Markdown
+                style={{
+                  body: { color: '#f3f6ff', fontSize: 15, lineHeight: 23 },
+                  heading1: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginTop: 10, marginBottom: 6 },
+                  heading2: { color: '#ffffff', fontSize: 19, fontWeight: '800', marginTop: 9, marginBottom: 5 },
+                  heading3: { color: '#ffffff', fontSize: 17, fontWeight: '700', marginTop: 8, marginBottom: 4 },
+                  strong: { color: '#ffffff', fontWeight: '800' },
+                  em: { color: '#e0dcff', fontStyle: 'italic' },
+                  code_inline: { color: '#e5dcff', backgroundColor: '#202b40', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+                  code_block: { color: '#e5dcff', backgroundColor: '#0b1220', padding: 10, borderRadius: 8, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+                  fence: { color: '#e5dcff', backgroundColor: '#0b1220', padding: 10, borderRadius: 8, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+                  bullet_list: { marginVertical: 5 },
+                  ordered_list: { marginVertical: 5 },
+                  list_item: { marginVertical: 2 },
+                  blockquote: { backgroundColor: '#202b40', borderLeftColor: '#8d7be8', borderLeftWidth: 3, paddingHorizontal: 10 },
+                  link: { color: '#b9adff', textDecorationLine: 'underline' },
+                  hr: { backgroundColor: '#46516a', height: 1 },
+                }}
+              >
+                {item.content}
+              </Markdown>
               {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: 220, height: 160, borderRadius: 10, marginTop: 10, backgroundColor: '#090d18' }} />}
               {item.role === 'assistant' && <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Pressable onPress={() => void Clipboard.setStringAsync(item.content)} accessibilityRole="button" accessibilityLabel="Copy AI response" style={{ alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#202b40', borderRadius: 8 }}><Text style={{ color: '#c5cee0', fontSize: 12 }}>Copy</Text></Pressable><Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable></View>}
             </View>
