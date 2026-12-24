@@ -1,0 +1,29 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+const source = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8');
+describe('Android chat interaction reliability contracts', () => {
+  it('uses an in-app photo menu with camera and gallery actions', () => {
+    assert.match(source, /<Modal visible={showAttachmentMenu}/);
+    assert.match(source, /pickPhoto\('camera'\)/);
+    assert.match(source, /pickPhoto\('library'\)/);
+    assert.doesNotMatch(source, /Alert\.alert\(/);
+  });
+  it('keeps photo and voice controls independent of chat loading state', () => {
+    const start = source.indexOf('accessibilityLabel="Add photo"');
+    const end = source.indexOf('accessibilityLabel="Toggle spoken replies"');
+    const controls = source.slice(start - 350, end + 350);
+    assert.doesNotMatch(controls, /disabled={busy}/);
+    assert.match(controls, /accessibilityLabel="Start voice input"/);
+  });
+  it('bounds permission and microphone startup with visible recovery errors', () => {
+    assert.match(source, /requestPermissionsAsync\(\), 15_000/);
+    assert.match(source, /voiceStartTimer\.current = setTimeout/);
+    assert.match(source, /The microphone did not start/);
+  });
+  it('removes the long separate health warm-up and bounds the chat request', () => {
+    assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
+    assert.match(source, /within 78 seconds/);
+    assert.match(source, /controller\.abort\(\), 75_000/);
+  });
+});
