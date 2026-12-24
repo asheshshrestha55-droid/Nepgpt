@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal, type TextProps } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import Markdown from 'react-native-markdown-display';
+import Markdown from '@ronradtke/react-native-markdown-display';
 import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
@@ -14,6 +14,7 @@ import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOffl
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
+const SelectableMarkdownText = (props: TextProps) => <Text {...props} selectable />;
 type PhotoAttachment = { uri: string; dataUrl: string };
 type Conversation = { id: string; title: string };
 type VoiceLanguage = { code: string; label: string };
@@ -568,13 +569,8 @@ export default function Home() {
             <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
               <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
               <Markdown
-                rules={{
-                  text: (node) => (
-                    <Text key={node.key} selectable>
-                      {node.content}
-                    </Text>
-                  ),
-                }}
+                textcomponent={SelectableMarkdownText}
+                colorScheme="dark"
                 style={{
                   body: { color: '#f3f6ff', fontSize: 15, lineHeight: 23 },
                   heading1: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginTop: 10, marginBottom: 6 },
