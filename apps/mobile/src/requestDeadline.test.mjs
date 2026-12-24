@@ -19,3 +19,15 @@ test('withDeadline preserves an operation error', async () => {
     /network failed/,
   );
 });
+
+import { readFile } from 'node:fs/promises';
+
+test('mobile health wake-up has a hard deadline and controls stay tappable while busy', async () => {
+  const app = await readFile(new URL('../app/index.tsx', import.meta.url), 'utf8');
+  assert.match(app, /withDeadline\(\s*fetch\(\`\$\{API_URL\}\/api\/health\`/);
+  assert.match(app, /onPress=\{addPhoto\} accessibilityRole="button"/);
+  assert.match(app, /onPress=\{isListening \? \(\) => ExpoSpeechRecognitionModule\.stop\(\) : startListening\}/);
+  assert.doesNotMatch(app, /onPress=\{addPhoto\} disabled=\{busy\}/);
+  assert.doesNotMatch(app, /onPress=\{isListening \?[^\n]*disabled=\{busy\}/);
+  assert.doesNotMatch(app, /if \(isListening \|\| busy\) return/);
+});
