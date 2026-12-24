@@ -21,6 +21,13 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
   });
+  it('preserves saved sessions during temporary network failures at launch', () => {
+    assert.match(source, /A temporary network outage must not erase a valid saved session/);
+    assert.match(source, /controller\.abort\(\), 10_000/);
+    assert.match(source, /response\.status === 401 \|\| response\.status === 403/);
+    assert.match(source, /Keep the last access token and refresh cookie for the next attempt/);
+    assert.match(source, /finally\(\(\) => \{ if \(active\) setAuthReady\(true\); \}\)/);
+  });
   it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
     assert.match(source, /controller\.abort\(\), 12_000/);
