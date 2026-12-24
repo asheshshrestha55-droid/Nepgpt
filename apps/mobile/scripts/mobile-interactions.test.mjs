@@ -32,6 +32,21 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(offlineVisionSource, /context\.release\(\)/);
     assert.match(offlineVisionSource, /contextInitialization = null/);
   });
+  it('renders the ChatGPT-inspired dark home, composer, navigation drawer, and chat search', () => {
+    assert.match(source, /backgroundColor: '#000000'/);
+    assert.match(source, /What can I help with\?/);
+    assert.match(source, /placeholder="Ask NepGPT"/);
+    assert.match(source, /accessibilityLabel="Open navigation menu"/);
+    assert.match(source, /Modal visible=\{showDrawer\}/);
+    for (const label of ['Images', 'Library', 'Customize', 'Projects', 'Remote', 'Explore']) {
+      assert.ok(source.includes("label: '" + label + "'"), 'drawer should include ' + label);
+    }
+    assert.match(source, /Recent chats/);
+    assert.match(source, /Modal visible=\{showSearch\}/);
+    assert.match(source, /placeholder="Search your chats"/);
+    assert.match(source, /accessibilityLabel="Send message"/);
+    assert.match(source, /accessibilityLabel="Voice input"/);
+  });
   it('uses an in-app photo menu with camera and gallery actions', () => {
     assert.match(source, /<Modal visible={showAttachmentMenu}/);
     assert.match(source, /pickPhoto\('camera'\)/);
