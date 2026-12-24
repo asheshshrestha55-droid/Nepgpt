@@ -29,7 +29,7 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /withDeadline\(\s*refreshAccessToken\(\),\s*15_000/);
     assert.ok(source.indexOf('let chatResponse = await makeChatRequest(accessToken)') < source.indexOf('if (chatResponse.status === 401)'), 'send the chat request before attempting token refresh');
     assert.match(source, /chatResponse = await makeChatRequest\(accessToken\)/);
-    assert.ok(source.includes("fetch(`${API_URL}/api/chat`, {"), 'chat fetch must retain its request options object');
+    assert.ok(source.includes("expoFetch(`${API_URL}/api/chat`, {"), 'streaming chat fetch must retain its request options object');
     assert.match(source, /within 78 seconds/);
     assert.match(source, /controller\.abort\(\), 75_000/);
     assert.match(source, /stream: true/);
