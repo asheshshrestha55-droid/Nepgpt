@@ -108,6 +108,7 @@ export default function Home() {
   const [conversationId, setConversationId] = useState(createConversationId);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [token, setToken] = useState('');
+  const [localOfflineAccess, setLocalOfflineAccess] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -182,13 +183,36 @@ export default function Home() {
   useEffect(() => {
     Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
       if (cookie) {
-        const response = await fetch(`${API_URL}/api/mobile/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionCookie: cookie }) });
-        const data = await response.json();
-        if (response.ok && typeof data.token === 'string') { await SecureStore.setItemAsync(TOKEN_KEY, data.token); setToken(data.token); return; }
-        await SecureStore.deleteItemAsync(COOKIE_KEY); await SecureStore.deleteItemAsync(TOKEN_KEY);
-      } else if (value) { setToken(value); return; }
+        try {
+          const response = await fetch(`${API_URL}/api/mobile/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionCookie: cookie }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && typeof data.token === 'string') {
+            await SecureStore.setItemAsync(TOKEN_KEY, data.token);
+            setToken(data.token);
+            return;
+          }
+          if (response.status === 401 || response.status === 403) {
+            await SecureStore.deleteItemAsync(COOKIE_KEY);
+            await SecureStore.deleteItemAsync(TOKEN_KEY);
+            setToken('');
+            return;
+          }
+        } catch {
+          // Keep the last local session available for on-device tools when offline.
+        }
+        setToken(value || '');
+        setLocalOfflineAccess(true);
+        return;
+      }
+      if (value) { setToken(value); return; }
       setToken('');
-    }).catch(() => setToken('')).finally(() => setAuthReady(true));
+    }).catch(() => {
+      setToken('');
+    }).finally(() => setAuthReady(true));
   }, []);
 
   async function loadConversations(accessToken: string) {
@@ -199,7 +223,7 @@ export default function Home() {
     setConversations(data.conversations || []);
   }
 
-  useEffect(() => { if (token) void loadConversations(token); }, [token]);
+  useEffect(() => { if (token && !localOfflineAccess) void loadConversations(token); }, [token, localOfflineAccess]);
 
   useEffect(() => {
     let active = true;
@@ -274,7 +298,7 @@ export default function Home() {
   async function signOut() {
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     await SecureStore.deleteItemAsync(COOKIE_KEY).catch(() => {});
-    setToken(''); setMessages([]); setConversations([]); setPassword(''); setAttachment(null);
+    setToken(''); setLocalOfflineAccess(false); setMessages([]); setConversations([]); setPassword(''); setAttachment(null);
     void Speech.stop();
     ExpoSpeechRecognitionModule.abort();
   }
@@ -364,7 +388,11 @@ export default function Home() {
 
   async function send() {
     const value = text.trim();
-    if ((!value && !attachment) || busy || !token) return;
+    if ((!value && !attachment) || busy) return;
+    if (chatMode === 'online' && !token) {
+      setError('Sign in while connected to the internet to use Online AI. You can switch to Offline for on-device tools.');
+      return;
+    }
     if (isListening) ExpoSpeechRecognitionModule.stop();
     const userMessage: Message = {
       id: String(Date.now()),
@@ -466,6 +494,7 @@ export default function Home() {
         setMessages([...nextMessages, { id: assistantId, role: 'assistant', content: assistantText }]);
       }
       speakReply(assistantText);
+      setLocalOfflineAccess(false);
       void loadConversations(accessToken);
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout|too long|within 78 seconds/i.test(err.message));
@@ -483,7 +512,7 @@ export default function Home() {
 
   if (!authReady) return <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18', justifyContent: 'center' }}><ActivityIndicator color="#a99aff" /></SafeAreaView>;
 
-  if (!token) return (
+  if (!token && !localOfflineAccess) return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18' }}>
       <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', padding: 24 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
