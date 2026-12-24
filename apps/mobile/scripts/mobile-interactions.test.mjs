@@ -5,12 +5,12 @@ const source = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8'
 describe('Android chat interaction reliability contracts', () => {
   it('renders formatted Markdown and makes AI responses copyable/selectable', () => {
     assert.match(source, /from 'react-native-markdown-display'/);
-    assert.match(source, /<Markdown[\\s\\S]*?{item\\.content}[\\s\\S]*?<\\/Markdown>/);
+    assert.match(source, /<Markdown[\s\S]*?{item\.content}[\s\S]*?<\/Markdown>/);
     assert.match(source, /selectable/);
-    assert.match(source, /rules=\{\{[\\s\\S]*?text:/);
+    assert.match(source, /rules=\{\{[\s\S]*?text:/);
     assert.match(source, /from 'expo-clipboard'/);
-    assert.match(source, /Clipboard\\.setStringAsync\\(content\\)/);
-    assert.match(source, /copiedMessageId === item\\.id \\? 'Copied' : 'Copy'/);
+    assert.match(source, /Clipboard\.setStringAsync\(content\)/);
+    assert.match(source, /copiedMessageId === item\.id \? 'Copied' : 'Copy'/);
     assert.match(source, /accessibilityLabel="Copy AI response"/);
   });
   it('uses an in-app photo menu with camera and gallery actions', () => {
