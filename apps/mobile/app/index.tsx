@@ -7,6 +7,7 @@ import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
+import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
@@ -383,7 +384,16 @@ export default function Home() {
         return;
       }
       if (chatMode === 'offline') {
-        if (!offlineVisionReady) throw new Error(`Download the offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) first. Select Online to use cloud AI now.`);
+        // Handle basic arithmetic entirely in JavaScript before touching llama.rn.
+        // This keeps simple offline maths available even when the large model is absent
+        // or its native runtime cannot initialize on a particular Android device.
+        const basicReply = solveOfflineTextQuestion(value);
+        if (basicReply) {
+          setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: basicReply }]);
+          speakReply(basicReply);
+          return;
+        }
+        if (!offlineVisionReady) throw new Error(`Basic arithmetic works offline without a model. For general offline AI answers, download the advanced model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) first. Select Online to use cloud AI now.`);
         const offlineReply = await answerTextWithOfflineVision(value);
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
