@@ -5,10 +5,11 @@ const source = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8'
 const offlineVisionSource = readFileSync(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
 describe('Android chat interaction reliability contracts', () => {
   it('renders formatted Markdown and makes AI responses copyable/selectable', () => {
-    assert.match(source, /from 'react-native-markdown-display'/);
+    assert.match(source, /from '@ronradtke\/react-native-markdown-display'/);
     assert.match(source, /<Markdown[\s\S]*?{item\.content}[\s\S]*?<\/Markdown>/);
     assert.match(source, /selectable/);
-    assert.match(source, /rules=\{\{[\s\S]*?text:/);
+    assert.match(source, /textcomponent=\{SelectableMarkdownText\}/);
+    assert.match(source, /const SelectableMarkdownText = \(props: TextProps\) => <Text \{\.\.\.props\} selectable \/>/);
     assert.match(source, /from 'expo-clipboard'/);
     assert.match(source, /Clipboard\.setStringAsync\(content\)/);
     assert.match(source, /copiedMessageId === item\.id \? 'Copied' : 'Copy'/);
