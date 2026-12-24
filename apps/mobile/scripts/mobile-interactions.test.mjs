@@ -12,7 +12,7 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /const SelectableMarkdownText = \(props: TextProps\) => <Text \{\.\.\.props\} selectable \/>/);
     assert.match(source, /from 'expo-clipboard'/);
     assert.match(source, /Clipboard\.setStringAsync\(content\)/);
-    assert.match(source, /copiedMessageId === item\.id \? 'Copied' : 'Copy'/);
+    assert.match(source, /copiedMessageId === item\.id \? '✓ Copied' : '▢ Copy'/);
     assert.match(source, /accessibilityLabel="Copy AI response"/);
   });
   it('keeps on-device tools available when sign-in refresh cannot reach the server', () => {
@@ -33,7 +33,7 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(offlineVisionSource, /contextInitialization = null/);
   });
   it('renders the ChatGPT-inspired dark home, composer, navigation drawer, and chat search', () => {
-    assert.match(source, /backgroundColor: '#000000'/);
+    assert.match(source, /background: '#000000'/);\n    assert.match(source, /backgroundColor: colors\.background/);
     assert.match(source, /What can I help with\?/);
     assert.match(source, /placeholder="Ask NepGPT"/);
     assert.match(source, /accessibilityLabel="Open navigation menu"/);
@@ -66,7 +66,7 @@ describe('Android chat interaction reliability contracts', () => {
   });
   it('keeps photo and voice controls independent of chat loading state', () => {
     const start = source.indexOf('accessibilityLabel="Add photo"');
-    const end = source.indexOf('accessibilityLabel="Toggle spoken replies"');
+    const end = source.indexOf('accessibilityLabel="Send message"');
     const controls = source.slice(start - 350, end + 350);
     assert.doesNotMatch(controls, /disabled={busy}/);
     assert.match(controls, /accessibilityLabel="Voice input"/);
