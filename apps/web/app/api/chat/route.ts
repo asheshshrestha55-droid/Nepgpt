@@ -202,7 +202,20 @@ export async function POST(request: NextRequest) {
       }
       return { role: message.role, content: message.content };
     });
-    const groq = createOpenAI({ apiKey, baseURL: 'https://api.groq.com/openai/v1' });
+    // Bound the provider's underlying HTTP request as well as the AI SDK operation.
+    // This prevents a stalled upstream connection from leaving the mobile client waiting.
+    const groqFetch: typeof fetch = (input, init) => {
+      const providerTimeout = AbortSignal.timeout(42_000);
+      const signal = init?.signal
+        ? AbortSignal.any([init.signal, providerTimeout])
+        : providerTimeout;
+      return fetch(input, { ...init, signal });
+    };
+    const groq = createOpenAI({
+      apiKey,
+      baseURL: 'https://api.groq.com/openai/v1',
+      fetch: groqFetch,
+    });
     console.info('[chat] starting model request', { model: decodedImage ? VISION_MODEL_ID : MODEL_ID, durationMs: Date.now() - requestStartedAt });
     const modelStartedAt = Date.now();
     const result = streamText({
@@ -238,6 +251,12 @@ export async function POST(request: NextRequest) {
       errorType: error instanceof Error ? error.name : 'unknown',
     });
     const message = error instanceof Error ? error.message : '';
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      return Response.json(
+        { error: 'The AI provider took too long to respond. Please try again in a moment.' },
+        { status: 504 },
+      );
+    }
     if (/rate limit|too many requests|429/i.test(message)) return Response.json({ error: 'NepGPT is temporarily busy because the free AI usage limit was reached. Please try again later.' }, { status: 429 });
     return Response.json({ error: 'Unable to process this request. Please try again.' }, { status: 500 });
   }
