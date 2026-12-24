@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
+import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -398,7 +399,7 @@ export default function Home() {
       try {
         const result = await withDeadline((async () => {
           const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId });
-          const makeChatRequest = (bearer: string) => fetch(`${API_URL}/api/chat`, {
+          const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
