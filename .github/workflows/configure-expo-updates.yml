@@ -18,7 +18,7 @@ concurrency:
 jobs:
   configure:
     name: Configure EAS Update safely
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'chore: configure EAS Update')
+    if: ${{ github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'chore: configure EAS Update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
