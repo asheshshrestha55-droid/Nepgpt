@@ -88,14 +88,19 @@ export default function Home() {
     voiceStartTimer.current = null;
     setVoiceStarting(false); setIsListening(false);
     if (event.error !== 'aborted') {
-      const message = event.error === 'language-not-supported'
-        ? 'This phone does not currently support speech recognition for the selected language. Install its speech language pack or choose another language.'
-        : event.error === 'not-allowed'
-          ? 'Microphone or speech permission was not granted. Enable it in your phone settings to use voice input.'
-          : event.error === 'service-not-allowed'
-            ? 'No speech recognition service is available. Enable Google Speech Services or another speech service on this phone.'
-            : 'Voice input could not start. Please try again.';
-      setVoiceError(message);
+      const messages: Record<string, string> = {
+        'language-not-supported': 'This phone does not support speech recognition for the selected language. Install its speech language pack or choose another language.',
+        'not-allowed': 'Microphone permission was not granted. Enable microphone access in your phone settings.',
+        'service-not-allowed': 'No speech recognition service is available. Install or enable Google Speech Services on this phone.',
+        'audio-capture': 'Android could not access the microphone. Close other apps using the microphone and check app permissions.',
+        'network': 'The speech service could not connect. Check your internet connection and try again.',
+        'no-speech': 'No speech was detected. Tap the microphone and speak after the Listening indicator appears.',
+        'busy': 'The phone speech recognizer is busy. Wait a moment and try again.',
+        'too-many-requests': 'The speech service is receiving too many requests. Wait a moment and try again.',
+      };
+      const explanation = messages[event.error] || 'Voice input could not start. Please try again.';
+      const detail = typeof event.message === 'string' && event.message.trim() ? ` Details: ${event.message.trim()}` : ` (code: ${event.error})`;
+      setVoiceError(`${explanation}${detail}`);
     }
   });
 
@@ -177,7 +182,7 @@ export default function Home() {
     // Token refresh is part of sending a message, so it must not be able
     // to leave the composer spinning indefinitely before the chat timeout.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    const timeout = setTimeout(() => controller.abort(), 60_000);
     try {
       const response = await fetch(`${API_URL}/api/mobile/refresh`, {
         method: 'POST',
@@ -262,13 +267,13 @@ export default function Home() {
         setVoiceError('Microphone permission is required. Allow it in your phone settings to use voice input.');
         return;
       }
-      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true });
       if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
       voiceStartTimer.current = setTimeout(() => {
         voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
         setVoiceError('The microphone did not start. Check microphone permission and Google Speech Services, then try again.');
         ExpoSpeechRecognitionModule.abort();
       }, 10_000);
+      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true });
     } catch (err) {
       if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
       voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
@@ -326,7 +331,7 @@ export default function Home() {
         speakReply(offlineReply);
         return;
       }
-      const accessToken = await withDeadline(refreshAccessToken(), 18_000, 'Refreshing your sign-in took too long. Please check your connection and try again.');
+      const accessToken = await withDeadline(refreshAccessToken(), 65_000, 'NepGPT server took too long to wake up. Please try again in a minute.');
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 75_000);
@@ -354,7 +359,7 @@ export default function Home() {
       if (data.conversationId) setConversationId(data.conversationId);
       setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: data.message }]);
       speakReply(data.message);
-      void loadConversations(token);
+      void loadConversations(accessToken);
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout|too long|within 78 seconds/i.test(err.message));
       setError(timedOut
