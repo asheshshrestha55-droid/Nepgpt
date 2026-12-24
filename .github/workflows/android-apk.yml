@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: nepgpt-android-apk-${{ github.ref }}
@@ -26,6 +26,8 @@ jobs:
   build-apk:
     name: Build installable Android APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 35
     steps:
       - name: Check out source
@@ -124,8 +126,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  publish-release:
+    name: Publish verified Android APK
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: NepGPT-Android-APK
+          path: release-apk
+
       - name: Publish APK download release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nepgpt-android-${{ github.run_number }}
@@ -137,7 +152,7 @@ jobs:
             Android may ask you to allow installs from the browser or file manager.
 
             This is an early direct-distribution build, not a Google Play release.
-          files: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          files: release-apk/app-release.apk
           draft: false
           prerelease: true
           generate_release_notes: false
