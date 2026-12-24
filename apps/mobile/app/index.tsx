@@ -528,6 +528,9 @@ export default function Home() {
           <Text style={{ color: '#b9adff' }}>Create account on NepGPT website</Text>
         </Pressable>
         <Text style={{ color: '#68758c', fontSize: 11, textAlign: 'center' }}>Create and verify your account on the website first, then return here to sign in.</Text>
+        <Pressable onPress={() => { setError(''); setLocalOfflineAccess(true); setChatMode('offline'); }} style={{ padding: 15, alignItems: 'center', marginTop: 8, borderWidth: 1, borderColor: '#51448e', borderRadius: 12 }}>
+          <Text style={{ color: '#cfc6ff', fontWeight: '700' }}>Use Offline Tools Without Signing In</Text>
+        </Pressable>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -537,8 +540,8 @@ export default function Home() {
       <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1, padding: 16 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#202a3d', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View><Text style={{ color: '#fff', fontSize: 23, fontWeight: '800' }}>✦ NepGPT</Text><Text style={{ color: '#8d9ab1', marginTop: 3 }}>Signed in · Private chat history</Text></View>
-          <Pressable onPress={signOut}><Text style={{ color: '#b9adff' }}>Sign out</Text></Pressable>
+          <View><Text style={{ color: '#fff', fontSize: 23, fontWeight: '800' }}>✦ NepGPT</Text><Text style={{ color: '#8d9ab1', marginTop: 3 }}>{localOfflineAccess ? 'Offline tools · Account sync paused' : 'Signed in · Private chat history'}</Text></View>
+          <Pressable onPress={signOut}><Text style={{ color: '#b9adff' }}>{localOfflineAccess && !token ? 'Exit offline' : 'Sign out'}</Text></Pressable>
         </View>
         <View style={{ paddingVertical: 9 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
