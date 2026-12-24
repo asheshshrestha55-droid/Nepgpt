@@ -30,4 +30,9 @@ test('mobile health wake-up has a hard deadline and controls stay tappable while
   assert.doesNotMatch(app, /onPress=\{addPhoto\} disabled=\{busy\}/);
   assert.doesNotMatch(app, /onPress=\{isListening \?[^\n]*disabled=\{busy\}/);
   assert.doesNotMatch(app, /if \(isListening \|\| busy\) return/);
+  assert.match(app, /ExpoSpeechRecognitionModule\.requestPermissionsAsync\(\)/);
+  assert.match(app, /ExpoSpeechRecognitionModule\.start\(\{/);
+  assert.match(app, /'audio-capture': 'Android could not access the microphone/);
+  assert.match(app, /'language-not-supported': 'This phone does not support speech recognition/);
+  assert.doesNotMatch(app, /await Speech\.stop\(\)/);
 });
