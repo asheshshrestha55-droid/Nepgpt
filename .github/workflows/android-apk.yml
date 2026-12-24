@@ -83,7 +83,8 @@ jobs:
           chmod +x gradlew
           # Limit concurrent Gradle work to reduce memory pressure on shared runners.
           # A shell timeout prevents a silent Gradle hang from occupying the runner indefinitely.
-          timeout --signal=TERM --kill-after=1m 24m ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace
+          # Ship a compact 64-bit APK first; this avoids compiling unused x86 and 32-bit native variants.
+          timeout --signal=TERM --kill-after=1m 24m ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace -PreactNativeArchitectures=arm64-v8a
 
       - name: Collect Gradle diagnostics on failure
         if: failure()
@@ -91,7 +92,7 @@ jobs:
         run: |
           mkdir -p android-build-diagnostics
           echo '--- Gradle daemon logs ---' > android-build-diagnostics/summary.txt
-          find ~/.gradle/daemon -type f -name '*.out.log' -print -exec tail -n 250 {} \\; >> android-build-diagnostics/summary.txt 2>/dev/null || true
+          find ~/.gradle/daemon -type f -name '*.out.log' -print -exec tail -n 250 {} \; >> android-build-diagnostics/summary.txt 2>/dev/null || true
           echo '--- Disk usage ---' >> android-build-diagnostics/summary.txt
           df -h >> android-build-diagnostics/summary.txt || true
           echo '--- Memory ---' >> android-build-diagnostics/summary.txt
