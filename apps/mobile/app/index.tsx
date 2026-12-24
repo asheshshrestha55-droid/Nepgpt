@@ -334,7 +334,7 @@ export default function Home() {
       let data: any;
       try {
         const result = await withDeadline((async () => {
-          const chatResponse = await fetch(`${API_URL}/api/chat`,
+          const chatResponse = await fetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
