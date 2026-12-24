@@ -429,8 +429,7 @@ export default function Home() {
       requestTimeout = setTimeout(() => controller.abort(), 75_000);
       let response: Response;
       let data: any;
-      try {
-        const result = await withDeadline((async () => {
+      const result = await withDeadline((async () => {
           const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId });
           const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
