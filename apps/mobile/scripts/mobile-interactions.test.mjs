@@ -33,7 +33,8 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(offlineVisionSource, /contextInitialization = null/);
   });
   it('renders the ChatGPT-inspired dark home, composer, navigation drawer, and chat search', () => {
-    assert.match(source, /background: '#000000'/);\n    assert.match(source, /backgroundColor: colors\.background/);
+    assert.match(source, /background: '#000000'/);
+    assert.match(source, /backgroundColor: colors\.background/);
     assert.match(source, /What can I help with\?/);
     assert.match(source, /placeholder="Ask NepGPT"/);
     assert.match(source, /accessibilityLabel="Open navigation menu"/);
