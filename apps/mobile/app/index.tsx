@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
+import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -38,6 +39,63 @@ function withDeadline<T>(promise: Promise<T>, timeoutMs: number, message: string
       (error) => { clearTimeout(timer); reject(error); },
     );
   });
+}
+
+async function readAiSdkTextStream(response: Response, onText: (text: string) => void): Promise<string> {
+  if (!response.body) throw new Error('NepGPT returned an empty response stream.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  const consumeLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const separator = trimmed.indexOf(':');
+    if (separator < 1) return;
+    const kind = trimmed.slice(0, separator);
+    const payload = trimmed.slice(separator + 1);
+
+    if (kind === '0') {
+      let token: unknown;
+      try {
+        token = JSON.parse(payload);
+      } catch {
+        throw new Error('NepGPT sent an invalid response stream.');
+      }
+      if (typeof token === 'string') {
+        fullText += token;
+        onText(fullText);
+      }
+    } else if (kind === '3') {
+      let detail: unknown;
+      try {
+        detail = JSON.parse(payload);
+      } catch {
+        detail = 'NepGPT could not finish the response.';
+      }
+      throw new Error(typeof detail === 'string' ? detail : 'NepGPT could not finish the response.');
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) consumeLine(line);
+      if (done) {
+        if (buffer) consumeLine(buffer);
+        break;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (!fullText.trim()) throw new Error('NepGPT returned an empty response.');
+  return fullText;
 }
 
 export default function Home() {
@@ -340,8 +398,8 @@ export default function Home() {
       let data: any;
       try {
         const result = await withDeadline((async () => {
-          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId });
-          const makeChatRequest = (bearer: string) => fetch(`${API_URL}/api/chat`, {
+          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId });
+          const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -362,16 +420,30 @@ export default function Home() {
             if (!accessToken) return { response: chatResponse, data: { error: 'Your session expired. Please sign in again.' } };
             chatResponse = await makeChatRequest(accessToken);
           }
-          const chatData = await chatResponse.json().catch(() => ({}));
+          const chatData = chatResponse.ok ? null : await chatResponse.json().catch(() => ({}));
           return { response: chatResponse, data: chatData };
         })(), 78_000, 'NepGPT did not return a reply within 78 seconds. Check your connection and try again.');
         response = result.response; data = result.data;
       } finally { clearTimeout(timeout); }
       if (response.status === 401) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
-      if (!response.ok) throw new Error(data.error || 'NepGPT could not answer. Please try again.');
-      if (data.conversationId) setConversationId(data.conversationId);
-      setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: data.message }]);
-      speakReply(data.message);
+      if (!response.ok) throw new Error(data?.error || 'NepGPT could not answer. Please try again.');
+      const responseConversationId = response.headers.get('X-NepGPT-Conversation-Id') || data?.conversationId;
+      if (responseConversationId) setConversationId(responseConversationId);
+      const assistantId = String(Date.now() + 1);
+      let assistantText = '';
+      if ((response.headers.get('content-type') || '').includes('application/json')) {
+        const json = data || await response.json().catch(() => ({}));
+        if (typeof json.message !== 'string') throw new Error('NepGPT returned an invalid response. Please try again.');
+        assistantText = json.message;
+        setMessages([...nextMessages, { id: assistantId, role: 'assistant', content: assistantText }]);
+      } else {
+        assistantText = await readAiSdkTextStream(response, (partialText) => {
+          setBusyLabel('NepGPT is responding…');
+          setMessages([...nextMessages, { id: assistantId, role: 'assistant', content: partialText }]);
+        });
+        setMessages([...nextMessages, { id: assistantId, role: 'assistant', content: assistantText }]);
+      }
+      speakReply(assistantText);
       void loadConversations(accessToken);
     } catch (err) {
       const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout|too long|within 78 seconds/i.test(err.message));
