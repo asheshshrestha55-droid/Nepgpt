@@ -32,5 +32,11 @@ describe('Android chat interaction reliability contracts', () => {
     assert.ok(source.includes("fetch(`${API_URL}/api/chat`, {"), 'chat fetch must retain its request options object');
     assert.match(source, /within 78 seconds/);
     assert.match(source, /controller\.abort\(\), 75_000/);
+    assert.match(source, /stream: true/);
+    assert.match(source, /readAiSdkTextStream\\(response/);
+    assert.match(source, /reader\\.read\\(\\)/);
+    assert.match(source, /kind === '0'/);
+    assert.match(source, /kind === '3'/);
+    assert.match(source, /X-NepGPT-Conversation-Id/);
   });
 });
