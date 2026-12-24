@@ -184,11 +184,19 @@ export default function Home() {
     Promise.all([SecureStore.getItemAsync(TOKEN_KEY), SecureStore.getItemAsync(COOKIE_KEY)]).then(async ([value, cookie]) => {
       if (cookie) {
         try {
-          const response = await fetch(`${API_URL}/api/mobile/refresh`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionCookie: cookie }),
-          });
+          const refreshController = new AbortController();
+          const refreshTimeout = setTimeout(() => refreshController.abort(), 8_000);
+          let response: Response;
+          try {
+            response = await fetch(`${API_URL}/api/mobile/refresh`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sessionCookie: cookie }),
+              signal: refreshController.signal,
+            });
+          } finally {
+            clearTimeout(refreshTimeout);
+          }
           const data = await response.json().catch(() => ({}));
           if (response.ok && typeof data.token === 'string') {
             await SecureStore.setItemAsync(TOKEN_KEY, data.token);
