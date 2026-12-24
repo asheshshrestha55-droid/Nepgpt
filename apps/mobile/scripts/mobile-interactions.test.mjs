@@ -17,6 +17,7 @@ describe('Android chat interaction reliability contracts', () => {
   it('keeps on-device tools available when sign-in refresh cannot reach the server', () => {
     assert.match(source, /const \[localOfflineAccess, setLocalOfflineAccess\] = useState\(false\)/);
     assert.match(source, /setLocalOfflineAccess\(true\)/);
+    assert.match(source, /refreshController\.abort\(\), 8_000/);
     assert.match(source, /if \(!token && !localOfflineAccess\) return/);
     assert.match(source, /Use Offline Tools Without Signing In/);
     assert.match(source, /if \(chatMode === 'online' && !token\)/);
