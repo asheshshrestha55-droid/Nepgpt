@@ -182,7 +182,7 @@ export default function Home() {
     // Token refresh is part of sending a message, so it must not be able
     // to leave the composer spinning indefinitely before the chat timeout.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
+    const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
       const response = await fetch(`${API_URL}/api/mobile/refresh`, {
         method: 'POST',
@@ -331,24 +331,37 @@ export default function Home() {
         speakReply(offlineReply);
         return;
       }
-      const accessToken = await withDeadline(refreshAccessToken(), 65_000, 'NepGPT server took too long to wake up. Please try again in a minute.');
-      if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
+      // Use the already-issued access token first. Refreshing through Neon before
+      // every message can stall an otherwise healthy chat request on cold starts.
+      let accessToken = token;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 75_000);
       let response: Response;
       let data: any;
       try {
         const result = await withDeadline((async () => {
-          const chatResponse = await fetch(`${API_URL}/api/chat`, {
+          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId });
+          const makeChatRequest = (bearer: string) => fetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${accessToken}`,
+              Authorization: `Bearer ${bearer}`,
               Connection: 'close',
             },
-            body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId }),
+            body: requestBody,
             signal: controller.signal,
           });
+          let chatResponse = await makeChatRequest(accessToken);
+          // Refresh only when the API explicitly rejects the saved token, then retry once.
+          if (chatResponse.status === 401) {
+            accessToken = await withDeadline(
+              refreshAccessToken(),
+              15_000,
+              'Your session could not be refreshed. Please try again.',
+            );
+            if (!accessToken) return { response: chatResponse, data: { error: 'Your session expired. Please sign in again.' } };
+            chatResponse = await makeChatRequest(accessToken);
+          }
           const chatData = await chatResponse.json().catch(() => ({}));
           return { response: chatResponse, data: chatData };
         })(), 78_000, 'NepGPT did not return a reply within 78 seconds. Check your connection and try again.');
