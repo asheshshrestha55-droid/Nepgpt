@@ -26,7 +26,7 @@ jobs:
   build-apk:
     name: Build installable Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -71,7 +71,11 @@ jobs:
           echo '--- Expo Gradle plugin resolution ---'
           node -p "require.resolve('expo-modules-autolinking/package.json', { paths: [require.resolve('expo/package.json')] })"
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Build release APK
+        timeout-minutes: 25
         working-directory: apps/mobile/android
         env:
           EXPO_PUBLIC_API_URL: https://nepgpt.onrender.com
@@ -79,7 +83,7 @@ jobs:
           chmod +x gradlew
           # Limit concurrent Gradle work to reduce memory pressure on shared runners.
           # A shell timeout prevents a silent Gradle hang from occupying the runner indefinitely.
-          timeout --signal=TERM --kill-after=2m 35m ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace
+          timeout --signal=TERM --kill-after=1m 24m ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace
 
       - name: Collect Gradle diagnostics on failure
         if: failure()
