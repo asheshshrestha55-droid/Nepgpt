@@ -29,7 +29,8 @@
     "rn-mlkit-ocr": "^0.4.0",
     "expo-build-properties": "~0.14.8",
     "llama.rn": "^0.13.0",
-    "expo-file-system": "~18.1.11"
+    "expo-file-system": "~18.1.11",
+    "expo-clipboard": "~7.1.5"
   },
   "devDependencies": {
     "@types/react": "~19.0.10",
