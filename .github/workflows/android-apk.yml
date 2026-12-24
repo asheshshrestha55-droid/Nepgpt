@@ -77,7 +77,30 @@ jobs:
           EXPO_PUBLIC_API_URL: https://nepgpt.onrender.com
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          # Limit concurrent Gradle work to reduce memory pressure on shared runners.
+          # A shell timeout prevents a silent Gradle hang from occupying the runner indefinitely.
+          timeout --signal=TERM --kill-after=2m 35m ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace
+
+      - name: Collect Gradle diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p android-build-diagnostics
+          echo '--- Gradle daemon logs ---' > android-build-diagnostics/summary.txt
+          find ~/.gradle/daemon -type f -name '*.out.log' -print -exec tail -n 250 {} \\; >> android-build-diagnostics/summary.txt 2>/dev/null || true
+          echo '--- Disk usage ---' >> android-build-diagnostics/summary.txt
+          df -h >> android-build-diagnostics/summary.txt || true
+          echo '--- Memory ---' >> android-build-diagnostics/summary.txt
+          free -h >> android-build-diagnostics/summary.txt || true
+
+      - name: Upload Gradle diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NepGPT-Android-Build-Diagnostics
+          path: android-build-diagnostics/summary.txt
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify APK exists and is signed
         shell: bash
