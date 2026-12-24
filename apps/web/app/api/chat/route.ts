@@ -121,6 +121,8 @@ async function buildKnowledgeContext(query: string): Promise<string> {
 }
 
 export async function POST(request: NextRequest) {
+  const requestStartedAt = Date.now();
+  console.info('[chat] request received', { method: request.method });
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (contentLength > MAX_REQUEST_BYTES) {
     return Response.json({ error: 'Request is too large. Please shorten the conversation and try again.' }, { status: 413 });
@@ -167,6 +169,7 @@ export async function POST(request: NextRequest) {
       );
     }
     const account = await getAccountContext(request);
+    console.info('[chat] authentication checked', { authenticated: Boolean(account), durationMs: Date.now() - requestStartedAt });
     if (!account) return Response.json({ error: 'Please sign in to use NepGPT.' }, { status: 401 });
     const lastUserMessage = [...safeMessages].reverse().find((message) => message.role === 'user');
     if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
@@ -177,6 +180,7 @@ export async function POST(request: NextRequest) {
     }
     if (!account.isUnlimited) {
       const withinDailyLimit = await consumeDailyMessage(account.id, account.dailyMessageLimit);
+      console.info('[chat] daily allowance checked', { allowed: withinDailyLimit, durationMs: Date.now() - requestStartedAt });
       if (!withinDailyLimit) return Response.json({ error: `Daily message limit reached (${account.dailyMessageLimit}). Try again tomorrow or ask an administrator for unlimited access.` }, { status: 429 });
     }
     const conversationId = typeof payload.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(payload.conversationId) ? payload.conversationId : randomUUID();
@@ -199,6 +203,7 @@ export async function POST(request: NextRequest) {
       return { role: message.role, content: message.content };
     });
     const groq = createOpenAI({ apiKey, baseURL: 'https://api.groq.com/openai/v1' });
+    console.info('[chat] starting model request', { model: decodedImage ? VISION_MODEL_ID : MODEL_ID, durationMs: Date.now() - requestStartedAt });
     const modelStartedAt = Date.now();
     const result = streamText({
       model: groq(decodedImage ? VISION_MODEL_ID : MODEL_ID),
