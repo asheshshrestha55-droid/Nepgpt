@@ -29,6 +29,17 @@ function createConversationId() {
   });
 }
 
+
+function withDeadline<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 export default function Home() {
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState<PhotoAttachment | null>(null);
@@ -333,24 +344,26 @@ export default function Home() {
         speakReply(offlineReply);
         return;
       }
-      const accessToken = await refreshAccessToken();
+      const accessToken = await withDeadline(refreshAccessToken(), 25_000, 'Signing in took too long. Please check your connection and try again.');
       if (!accessToken) { await signOut(); throw new Error('Your session expired. Please sign in again.'); }
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 65_000);
       let response: Response;
       let data: any;
       try {
-        response = await fetch(`${API_URL}/api/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-            Connection: 'close',
-          },
-          body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId }),
-          signal: controller.signal,
-        });
-        data = await response.json().catch(() => ({}));
+        await withDeadline((async () => {
+          response = await fetch(`${API_URL}/api/chat`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${accessToken}`,
+              Connection: 'close',
+            },
+            body: JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: false, conversationId }),
+            signal: controller.signal,
+          });
+          data = await response.json().catch(() => ({}));
+        })(), 68_000, 'NepGPT did not return a reply in time. Please try again.');
       } finally {
         clearTimeout(timeout);
       }
