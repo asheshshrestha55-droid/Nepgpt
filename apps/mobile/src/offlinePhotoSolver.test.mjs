@@ -1,8 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractArithmeticAnswers, solveOfflinePhotoQuestion } from './offlinePhotoSolver.ts';
+import { extractArithmeticAnswers, solveOfflinePhotoQuestion, solveOfflineTextQuestion } from './offlinePhotoSolver.ts';
 
 describe('offline photo arithmetic solver', () => {
+  it('solves basic text arithmetic locally without requiring the AI model', () => {
+    assert.match(solveOfflineTextQuestion('2 + 2') || '', /2 \\+ 2 = 4/);
+    assert.match(solveOfflineTextQuestion('What is 125 × 24?') || '', /125 \\* 24 = 3000/);
+    assert.equal(solveOfflineTextQuestion('Explain photosynthesis'), null);
+  });
   it('solves basic arithmetic and respects operator precedence', () => {
     assert.deepEqual(extractArithmeticAnswers('2 + 2\n3 + 4 * 2'), [
       { expression: '2 + 2', answer: 4 },
