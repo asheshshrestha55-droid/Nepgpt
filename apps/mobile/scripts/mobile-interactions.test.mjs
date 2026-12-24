@@ -14,7 +14,7 @@ describe('Android chat interaction reliability contracts', () => {
     const end = source.indexOf('accessibilityLabel="Toggle spoken replies"');
     const controls = source.slice(start - 350, end + 350);
     assert.doesNotMatch(controls, /disabled={busy}/);
-    assert.match(controls, /accessibilityLabel="Start voice input"/);
+    assert.match(controls, /accessibilityLabel="Voice input"/);
   });
   it('bounds permission and microphone startup with visible recovery errors', () => {
     assert.match(source, /requestPermissionsAsync\(\), 15_000/);
