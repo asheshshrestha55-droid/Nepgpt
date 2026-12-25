@@ -83,7 +83,7 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
   const normalized = normalizeMathText(text);
   const answers: Array<{ expression: string; answer: number }> = [];
   const seen = new Set<string>();
-  const pattern = /[+\-]?[\d.()\s]+(?:[+\-*/^][+\-]?[\d.()\s]+)+/g;
+  const pattern = /[\d.()\s+\-*/^]+/g;
 
   for (const line of normalized.split(/\r?\n/)) {
     for (const match of line.matchAll(pattern)) {
