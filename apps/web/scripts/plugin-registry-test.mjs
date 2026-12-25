@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const registry = await readFile(new URL('../lib/plugins/registry.ts', import.meta.url), 'utf8');
 const route = await readFile(new URL('../app/api/plugins/route.ts', import.meta.url), 'utf8');
+const calculator = await readFile(new URL('../lib/plugins/calculator.ts', import.meta.url), 'utf8');
 const chat = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 
 for (const id of ['calculator', 'knowledge_search', 'web_search', 'github', 'google_drive', 'dropbox', 'gmail', 'calendar', 'notion']) {
@@ -10,7 +11,8 @@ for (const id of ['calculator', 'knowledge_search', 'web_search', 'github', 'goo
 }
 assert.ok(registry.includes("import { tool } from 'ai'"), 'plugins must use the AI SDK tool interface');
 assert.ok(registry.includes('searchStoredKnowledge(query, 4)'), 'knowledge plugin must search approved stored knowledge');
-assert.ok(registry.includes('function evaluateExpression'), 'calculator must use a bounded arithmetic parser');
+assert.ok(registry.includes("from './calculator'"), 'calculator plugin must use an isolated parser module');
+assert.ok(calculator.includes('function evaluateExpression'), 'calculator must use a bounded arithmetic parser');
 assert.ok(registry.includes('additionalProperties: false'), 'plugin tool inputs must reject unexpected fields');
 assert.ok(route.includes('getAccountContext(request)'), 'plugin catalog must require an authenticated account');
 assert.ok(route.includes('Cache-Control'), 'plugin catalog must not be publicly cached');
