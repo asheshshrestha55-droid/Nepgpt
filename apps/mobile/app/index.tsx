@@ -393,11 +393,11 @@ export default function Home() {
   function togglePlugin(pluginId: string) {
     const plugin = pluginCatalog.find((item) => item.id === pluginId);
     if (!plugin?.available) return;
-    setEnabledPluginIds((current) => {
-      const next = current.includes(pluginId) ? current.filter((id) => id !== pluginId) : [...current, pluginId];
-      void SecureStore.setItemAsync(ENABLED_PLUGINS_KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
+    const next = enabledPluginIds.includes(pluginId)
+      ? enabledPluginIds.filter((id) => id !== pluginId)
+      : [...enabledPluginIds, pluginId];
+    setEnabledPluginIds(next);
+    void SecureStore.setItemAsync(ENABLED_PLUGINS_KEY, JSON.stringify(next)).catch(() => {});
   }
 
   function speakReply(reply: string) {
@@ -430,7 +430,7 @@ export default function Home() {
       let recognizedPhotoText = '';
       if (attachment) {
         setBusyLabel('Reading text from photo…');
-        try { recognizedPhotoText = await withDeadline(recognizePhotoOffline(attachment.uri), 15_000, 'Photo text recognition timed out.'); }
+        try { recognizedPhotoText = (await withDeadline(recognizePhotoOffline(attachment.uri), 15_000, 'Photo text recognition timed out.')).slice(0, 5000); }
         catch { recognizedPhotoText = ''; }
       }
       if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
