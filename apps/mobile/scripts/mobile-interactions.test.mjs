@@ -39,6 +39,18 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(offlineVisionSource, /context\.release\(\)/);
     assert.match(offlineVisionSource, /contextInitialization = null/);
   });
+  it('bounds offline model startup, download, and generation so the UI cannot think forever', () => {
+    assert.match(offlineVisionSource, /INITIALIZATION_TIMEOUT_MS = 120_000/);
+    assert.match(offlineVisionSource, /GENERATION_TIMEOUT_MS = 180_000/);
+    assert.match(offlineVisionSource, /DOWNLOAD_TIMEOUT_MS = 20 \* 60 \* 1000/);
+    assert.match(offlineVisionSource, /context\.stopCompletion\(\)/);
+    assert.match(offlineVisionSource, /task\.pauseAsync\(\)/);
+    assert.match(offlineVisionSource, /enable_thinking: false/);
+    assert.match(offlineVisionSource, /onProgress\?\.\(generatedTokens\)/);
+    assert.match(source, /Offline AI is working/);
+    assert.match(source, /Offline mode stopped safely:/);
+    assert.match(source, /Offline AI model installed/);
+  });
   it('renders the ChatGPT-inspired dark home, composer, navigation drawer, and chat search', () => {
     assert.match(source, /background: '#000000'/);
     assert.match(source, /backgroundColor: colors\.background/);
