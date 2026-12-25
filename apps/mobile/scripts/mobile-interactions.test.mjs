@@ -41,3 +41,20 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /X-NepGPT-Conversation-Id/);
   });
 });
+
+
+describe('spoken reply and plugin controls', () => {
+  it('persists voice reply preference and offers a stop-speaking action', () => {
+    assert.match(source, /VOICE_REPLIES_KEY/);
+    assert.match(source, /SecureStore\.setItemAsync\(VOICE_REPLIES_KEY/);
+    assert.match(source, /Voice replies \{voiceRepliesEnabled \? 'ON' : 'OFF'\}/);
+    assert.match(source, /accessibilityLabel="Stop speaking"/);
+    assert.match(source, /onStopped: \(\) => setIsSpeaking\(false\)/);
+  });
+  it('loads an authenticated plugin catalog and persists enabled plugin IDs', () => {
+    assert.match(source, /\/api\/plugins/);
+    assert.match(source, /ENABLED_PLUGINS_KEY/);
+    assert.match(source, /pluginIds: enabledPluginIds/);
+    assert.match(source, /Plugins · \{enabledPluginIds\.length\}/);
+  });
+});
