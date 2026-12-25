@@ -433,18 +433,26 @@ export default function Home() {
     try {
       if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
       if (attachment && chatMode === 'offline') {
+        setBusyLabel('Reading text from photo…');
+        const recognizedText = await withDeadline(
+          recognizePhotoOffline(attachment.uri),
+          25_000,
+          'Reading this photo took too long. Try a clearer, brighter image.',
+        ).catch(() => '');
         let offlineReply = '';
         if (offlineVisionReady) {
           try {
-            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, value);
+            const photoQuestion = [
+              value,
+              recognizedText ? `Text detected in the photo (OCR):\n${recognizedText}` : '',
+            ].filter(Boolean).join('\n\n');
+            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, photoQuestion);
           } catch (visionError) {
-            const recognizedText = await recognizePhotoOffline(attachment.uri);
             const basicAnswer = solveOfflinePhotoQuestion(recognizedText);
             offlineReply = `${basicAnswer}\n\nAdvanced offline vision could not run on this phone: ${visionError instanceof Error ? visionError.message : 'unknown model error'}`;
           }
         } else {
-          const recognizedText = await recognizePhotoOffline(attachment.uri);
-          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor complex photo questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. This basic OCR/math fallback stays on your phone.`;
+          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor questions beyond basic arithmetic, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. The detected text above was read locally on your phone.`;
         }
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
@@ -468,6 +476,15 @@ export default function Home() {
       }
       // Use the already-issued access token first. Refreshing through Neon before
       // every message can stall an otherwise healthy chat request on cold starts.
+      let photoOcrText = '';
+      if (attachment) {
+        setBusyLabel('Reading text from photo…');
+        photoOcrText = await withDeadline(
+          recognizePhotoOffline(attachment.uri),
+          25_000,
+          'Photo text extraction took too long. The image will still be sent for visual analysis.',
+        ).catch(() => '');
+      }
       let accessToken = token;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 75_000);
@@ -475,7 +492,14 @@ export default function Home() {
       let data: any;
       try {
         const result = await withDeadline((async () => {
-          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId });
+          const requestMessages = nextMessages.map((message, index) => ({
+            role: message.role,
+            content: index === nextMessages.length - 1 && attachment && photoOcrText
+              ? `${message.content}\n\nText extracted from the attached photo (OCR). Use this as a guide, verify it against the image, and solve the actual question:\n${photoOcrText}`
+              : message.content,
+            ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}),
+          }));
+          const requestBody = JSON.stringify({ messages: requestMessages, stream: true, conversationId });
           const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
