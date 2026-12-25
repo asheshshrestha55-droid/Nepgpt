@@ -1,4 +1,5 @@
 import { tool } from 'ai';
+import { z } from 'zod';
 import { searchStoredKnowledge } from '../db';
 import { evaluateExpression } from './calculator';
 
@@ -37,12 +38,9 @@ export function createEnabledPluginTools(pluginIds: string[]) {
   if (enabled.has('calculator')) {
     tools.calculate = tool({
       description: 'Evaluate a basic arithmetic expression exactly. Use for calculations instead of guessing. Supports +, -, *, /, ^, decimals, and parentheses.',
-      parameters: {
-        type: 'object',
-        properties: { expression: { type: 'string', maxLength: 200, description: 'The arithmetic expression to evaluate, without prose.' } },
-        required: ['expression'],
-        additionalProperties: false,
-      },
+      parameters: z.object({
+        expression: z.string().max(200).describe('The arithmetic expression to evaluate, without prose.'),
+      }),
       execute: async ({ expression }: { expression: string }) => {
         const result = evaluateExpression(expression);
         return result === null
@@ -55,12 +53,9 @@ export function createEnabledPluginTools(pluginIds: string[]) {
   if (enabled.has('knowledge_search')) {
     tools.search_knowledge = tool({
       description: 'Search NepGPT approved knowledge-library documents for relevant facts, language notes, or study material. Use this when the answer needs stored reference material.',
-      parameters: {
-        type: 'object',
-        properties: { query: { type: 'string', minLength: 2, maxLength: 500, description: 'A concise search phrase.' } },
-        required: ['query'],
-        additionalProperties: false,
-      },
+      parameters: z.object({
+        query: z.string().min(2).max(500).describe('A concise search phrase.'),
+      }),
       execute: async ({ query }: { query: string }) => {
         const documents = await searchStoredKnowledge(query, 4);
         return {
