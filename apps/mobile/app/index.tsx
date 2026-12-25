@@ -446,7 +446,10 @@ export default function Home() {
               value,
               recognizedText ? `Text detected in the photo (OCR):\n${recognizedText}` : '',
             ].filter(Boolean).join('\n\n');
-            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, photoQuestion);
+            setBusyLabel('Starting offline image AI…');
+            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, photoQuestion, (tokens) => {
+              setBusyLabel(`Offline image AI is working… ${tokens} tokens`);
+            });
           } catch (visionError) {
             const basicAnswer = solveOfflinePhotoQuestion(recognizedText);
             offlineReply = `${basicAnswer}\n\nAdvanced offline vision could not run on this phone: ${visionError instanceof Error ? visionError.message : 'unknown model error'}`;
@@ -469,7 +472,10 @@ export default function Home() {
           return;
         }
         if (!offlineVisionReady) throw new Error(`Basic arithmetic works offline without a model. For general offline AI answers, download the advanced model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) first. Select Online to use cloud AI now.`);
-        const offlineReply = await answerTextWithOfflineVision(value);
+        setBusyLabel('Starting offline AI model…');
+        const offlineReply = await answerTextWithOfflineVision(value, (tokens) => {
+          setBusyLabel(`Offline AI is working… ${tokens} tokens`);
+        });
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
         return;
@@ -548,10 +554,15 @@ export default function Home() {
       setLocalOfflineAccess(false);
       void loadConversations(accessToken);
     } catch (err) {
-      const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout|too long|within 78 seconds/i.test(err.message));
-      setError(timedOut
-        ? 'NepGPT took too long to respond. Please check your internet and try again.'
-        : err instanceof Error ? err.message : 'Connection failed. Please try again.');
+      const detail = err instanceof Error ? err.message : 'Unknown error.';
+      if (chatMode === 'offline') {
+        setError(`Offline mode stopped safely: ${detail} You can retry; no internet or AI credits were used.`);
+      } else {
+        const timedOut = err instanceof Error && (err.name === 'AbortError' || /aborted|timeout|too long|within 78 seconds/i.test(err.message));
+        setError(timedOut
+          ? 'NepGPT took too long to respond. Please check your internet and try again.'
+          : detail || 'Connection failed. Please try again.');
+      }
     } finally { setBusy(false); setBusyLabel('NepGPT is thinking…'); }
   }
 
@@ -634,7 +645,8 @@ export default function Home() {
         {!!voiceError && <Text style={{ color: '#ffbd83', marginHorizontal: 22, marginVertical: 5 }}>{voiceError}</Text>}
         {!!error && <Text style={{ color: '#ff9b9b', marginHorizontal: 22, marginVertical: 5 }}>{error}</Text>}
         {!!attachment && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, marginHorizontal: 18, marginBottom: 8, backgroundColor: colors.surfaceRaised, borderRadius: 14 }}><Image source={{ uri: attachment.uri }} style={{ width: 52, height: 52, borderRadius: 8 }} /><View style={{ flex: 1 }}><Text style={{ color: colors.text, fontWeight: '700' }}>Photo ready</Text><Text style={{ color: colors.placeholder, fontSize: 11 }}>Ready to send</Text></View><Pressable onPress={() => setAttachment(null)}><Text style={{ color: '#ffaaaa', padding: 8 }}>Remove</Text></Pressable></View>}
-        {chatMode === 'offline' && !offlineVisionReady && <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionDownloading} style={{ paddingHorizontal: 22, paddingVertical: 7 }}><Text style={{ color: colors.secondaryText, fontSize: 11 }}>{offlineVisionDownloading ? 'Downloading offline model… ' + offlineVisionProgress + '%' : '↓ Download offline AI model · ' + OFFLINE_VISION_MODEL_SIZE_LABEL}</Text>{offlineVisionDownloading && <View style={{ height: 3, backgroundColor: colors.border, borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: offlineVisionProgress + '%', backgroundColor: colors.text }} /></View>}</Pressable>}
+        {chatMode === 'offline' && !offlineVisionReady && <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionDownloading} style={{ paddingHorizontal: 22, paddingVertical: 7 }}><Text style={{ color: colors.secondaryText, fontSize: 11 }}>{offlineVisionDownloading ? 'Downloading offline AI model… ' + offlineVisionProgress + '%' : '↓ Download offline AI model · ' + OFFLINE_VISION_MODEL_SIZE_LABEL + ' (needed for general questions and photo understanding)'}</Text>{offlineVisionDownloading && <View style={{ height: 3, backgroundColor: colors.border, borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: offlineVisionProgress + '%', backgroundColor: colors.text }} /></View>}</Pressable>}
+        {chatMode === 'offline' && offlineVisionReady && <Text style={{ color: colors.secondaryText, fontSize: 11, paddingHorizontal: 22, paddingVertical: 7 }}>✓ Offline AI model installed · answers run on this phone</Text>}
         <View style={{ marginHorizontal: 14, marginBottom: 7, paddingHorizontal: 8, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: colors.input, borderRadius: 30, borderWidth: 1, borderColor: colors.border, minHeight: 58 }}>
           <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" style={{ width: 42, height: 46, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.text, fontSize: 30, fontWeight: '300' }}>{photoBusy ? '…' : '+'}</Text></Pressable>
           <TextInput value={text} onChangeText={setText} placeholder="Ask NepGPT" placeholderTextColor="#a0a0a0" multiline style={{ flex: 1, color: colors.text, paddingHorizontal: 7, paddingTop: 12, paddingBottom: 9, maxHeight: 115, fontSize: 16 }} />
