@@ -47,6 +47,8 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(offlineVisionSource, /task\.pauseAsync\(\)/);
     assert.match(offlineVisionSource, /enable_thinking: false/);
     assert.match(offlineVisionSource, /onProgress\?\.\(generatedTokens\)/);
+    assert.match(offlineVisionSource, /history\.slice\(-4\)/);
+    assert.match(source, /recentOfflineHistory/);
     assert.match(source, /Offline AI is working/);
     assert.match(source, /Offline mode stopped safely:/);
     assert.match(source, /Offline AI model installed/);
