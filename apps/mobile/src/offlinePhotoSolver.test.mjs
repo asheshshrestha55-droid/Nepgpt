@@ -23,6 +23,21 @@ describe('offline photo arithmetic solver', () => {
     ]);
   });
 
+  it('handles negative values and exponent precedence correctly', () => {
+    assert.deepEqual(extractArithmeticAnswers('-2^2\\n(-2)^2\\n2^-2\\n2^3^2'), [
+      { expression: '-2^2', answer: -4 },
+      { expression: '(-2)^2', answer: 4 },
+      { expression: '2^-2', answer: 0.25 },
+      { expression: '2^3^2', answer: 512 },
+    ]);
+  });
+
+  it('rejects oversized or extreme expressions safely', () => {
+    assert.equal(solveOfflineTextQuestion('9^999'), null);
+    assert.equal(solveOfflineTextQuestion('1'.repeat(250) + ' + 2'), null);
+    assert.equal(solveOfflineTextQuestion('1 / 0'), null);
+  });
+
   it('normalizes full-width digits and multiplication signs', () => {
     assert.deepEqual(extractArithmeticAnswers('１２ × ３'), [
       { expression: '12 * 3', answer: 36 },
