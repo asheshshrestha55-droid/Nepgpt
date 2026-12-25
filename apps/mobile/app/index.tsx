@@ -427,20 +427,25 @@ export default function Home() {
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
     try {
+      let recognizedPhotoText = '';
+      if (attachment) {
+        setBusyLabel('Reading text from photo…');
+        try { recognizedPhotoText = await withDeadline(recognizePhotoOffline(attachment.uri), 15_000, 'Photo text recognition timed out.'); }
+        catch { recognizedPhotoText = ''; }
+      }
       if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
       if (attachment && chatMode === 'offline') {
         let offlineReply = '';
+        const photoPrompt = [value || 'Please inspect this photo and solve or explain the task shown.', recognizedPhotoText ? `Text extracted from the photo:\n${recognizedPhotoText}` : ''].filter(Boolean).join('\n\n');
         if (offlineVisionReady) {
           try {
-            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, value);
+            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, photoPrompt);
           } catch (visionError) {
-            const recognizedText = await recognizePhotoOffline(attachment.uri);
-            const basicAnswer = solveOfflinePhotoQuestion(recognizedText);
+            const basicAnswer = solveOfflinePhotoQuestion(recognizedPhotoText);
             offlineReply = `${basicAnswer}\n\nAdvanced offline vision could not run on this phone: ${visionError instanceof Error ? visionError.message : 'unknown model error'}`;
           }
         } else {
-          const recognizedText = await recognizePhotoOffline(attachment.uri);
-          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor complex photo questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. This basic OCR/math fallback stays on your phone.`;
+          offlineReply = `${solveOfflinePhotoQuestion(recognizedPhotoText)}\n\nFor complex photo questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. This basic OCR/math fallback stays on your phone.`;
         }
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
@@ -462,7 +467,7 @@ export default function Home() {
       let data: any;
       try {
         const result = await withDeadline((async () => {
-          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId, pluginIds: enabledPluginIds });
+          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: index === nextMessages.length - 1 && attachment && recognizedPhotoText ? `${message.content}\n\nText extracted from the photo (OCR guidance):\n${recognizedPhotoText}` : message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId, pluginIds: enabledPluginIds });
           const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
