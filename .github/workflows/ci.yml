@@ -78,6 +78,9 @@ jobs:
       - name: Test four-language offline accuracy benchmark
         run: node --experimental-strip-types apps/web/scripts/multilingual-accuracy-benchmark.mjs
 
+      - name: Run 100-plus deterministic offline intelligence checks
+        run: node --experimental-strip-types apps/web/scripts/offline-intelligence-suite.mjs
+
       - name: Validate live intelligence evaluation script syntax
         run: node --check apps/web/scripts/live-intelligence-eval.mjs
 
