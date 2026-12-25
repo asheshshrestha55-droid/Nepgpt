@@ -72,6 +72,9 @@ jobs:
       - name: Test plugin registry and secure tool wiring
         run: node apps/web/scripts/plugin-registry-test.mjs
 
+      - name: Test calculator plugin arithmetic
+        run: node --experimental-strip-types apps/web/scripts/plugin-calculator-test.mjs
+
       - name: Test answer verification and uncertainty guidance
         run: node apps/web/scripts/answer-quality-guidance-test.mjs
 
