@@ -15,6 +15,7 @@ const GENERATION_TIMEOUT_MS = 180_000;
 
 type ProgressCallback = (progress: number) => void;
 type GenerationProgress = (generatedTokens: number) => void;
+export type OfflineHistoryMessage = { role: 'user' | 'assistant'; content: string };
 type LocalLlamaContext = Awaited<ReturnType<typeof initLlama>>;
 
 let activeContext: LocalLlamaContext | null = null;
@@ -208,15 +209,20 @@ async function runLocalCompletion(
 
 const STOP_WORDS = ['</s>', '<|end|>', '<|eot_id|>', '<|end_of_text|>', '<|im_end|>', '<|end_of_turn|>', '<|endoftext|>'];
 
-export async function answerPhotoWithOfflineVision(imageUri: string, question: string, onProgress?: GenerationProgress): Promise<string> {
+export async function answerPhotoWithOfflineVision(imageUri: string, question: string, onProgress?: GenerationProgress, history: OfflineHistoryMessage[] = []): Promise<string> {
   const context = await getVisionContext();
   const prompt = question.trim() || 'Please solve or explain the task shown in this photo.';
+  const recentHistory = history.slice(-4).map((message) => ({
+    role: message.role,
+    content: message.content.slice(-600),
+  }));
   const answer = await runLocalCompletion(context, {
     messages: [
       {
         role: 'system',
         content: 'You are NepGPT, an accurate educational assistant running fully offline on the user’s phone. Inspect the image carefully. Solve the actual question, not a guessed question. For maths and science, explain the method step by step and check the result. For diagrams, charts and tables, describe the relevant visual evidence before reasoning. If any text or visual detail is unreadable, say exactly what is unclear and ask for a clearer crop instead of inventing it. Answer in the same language as the question when possible, preserving Nepali, Hindi, English and Japanese scripts. Be direct and do not reveal private chain-of-thought.',
       },
+      ...recentHistory,
       { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: imageUri } }] },
     ],
     n_predict: 512,
@@ -228,14 +234,19 @@ export async function answerPhotoWithOfflineVision(imageUri: string, question: s
   return `${answer}\n\n— Answered locally on this device; no AI API credits used.`;
 }
 
-export async function answerTextWithOfflineVision(question: string, onProgress?: GenerationProgress): Promise<string> {
+export async function answerTextWithOfflineVision(question: string, onProgress?: GenerationProgress, history: OfflineHistoryMessage[] = []): Promise<string> {
   const context = await getVisionContext();
+  const recentHistory = history.slice(-4).map((message) => ({
+    role: message.role,
+    content: message.content.slice(-600),
+  }));
   const answer = await runLocalCompletion(context, {
     messages: [
       {
         role: 'system',
         content: 'You are NepGPT, an accurate assistant running fully offline on the user’s phone. Answer clearly and carefully. For maths and science, show concise steps and check the result. If uncertain, say so. Answer in the same language as the user when possible, preserving Nepali, Hindi, English and Japanese scripts. Do not reveal private chain-of-thought.',
       },
+      ...recentHistory,
       { role: 'user', content: question.trim() },
     ],
     n_predict: 384,
