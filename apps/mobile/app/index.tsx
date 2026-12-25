@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
-import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
+import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL, type OfflineHistoryMessage } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
@@ -428,6 +428,7 @@ export default function Home() {
       ...(attachment ? { imageUri: attachment.uri } : {}),
     };
     const nextMessages: Message[] = [...messages, userMessage];
+    const recentOfflineHistory: OfflineHistoryMessage[] = messages.slice(-4).map(({ role, content }) => ({ role, content }));
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
     try {
@@ -449,7 +450,7 @@ export default function Home() {
             setBusyLabel('Starting offline image AI…');
             offlineReply = await answerPhotoWithOfflineVision(attachment.uri, photoQuestion, (tokens) => {
               setBusyLabel(`Offline image AI is working… ${tokens} tokens`);
-            });
+            }, recentOfflineHistory);
           } catch (visionError) {
             const basicAnswer = solveOfflinePhotoQuestion(recognizedText);
             offlineReply = `${basicAnswer}\n\nAdvanced offline vision could not run on this phone: ${visionError instanceof Error ? visionError.message : 'unknown model error'}`;
@@ -475,7 +476,7 @@ export default function Home() {
         setBusyLabel('Starting offline AI model…');
         const offlineReply = await answerTextWithOfflineVision(value, (tokens) => {
           setBusyLabel(`Offline AI is working… ${tokens} tokens`);
-        });
+        }, recentOfflineHistory);
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
         return;
