@@ -24,6 +24,13 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /if \(chatMode === 'online' && !token\)/);
     assert.match(source, /if \(token && !localOfflineAccess\) void loadConversations\(token\)/);
   });
+  it('extracts photo text locally and supplies OCR context to online and offline photo answers', () => {
+    assert.match(source, /recognizePhotoOffline\(attachment\.uri\)/);
+    assert.match(source, /Text extracted from the attached photo \(OCR\)/);
+    assert.match(source, /Text detected in the photo \(OCR\)/);
+    assert.match(source, /Reading text from photo…/);
+    assert.match(source, /25_000/);
+  });
   it('cleans up and serializes advanced offline model initialization', () => {
     assert.match(offlineVisionSource, /let contextInitialization: Promise<LocalLlamaContext> \| null = null/);
     assert.match(offlineVisionSource, /if \(contextInitialization\) return contextInitialization/);
