@@ -12,7 +12,7 @@ assert.ok(app.includes('launchCameraAsync'), 'users must be able to take a photo
 assert.ok(app.includes('launchImageLibraryAsync'), 'users must be able to choose a photo');
 assert.ok(app.includes('ImageManipulator.manipulateAsync'), 'photos must be resized/compressed on-device');
 assert.ok(app.includes('recognizePhotoOffline(attachment.uri)'), 'photos must be processed by local OCR');
-assert.ok(app.includes('solveOfflinePhotoQuestion(recognizedText)'), 'recognized text must be handled by the offline solver');
+assert.ok(app.includes('solveOfflinePhotoQuestion(recognizedPhotoText)'), 'recognized text must be handled by the offline solver');
 assert.ok(app.includes('answerPhotoWithOfflineVision(attachment.uri, photoPrompt)'), 'complex offline photos must use local vision model with OCR guidance');
 assert.ok(app.includes('Text extracted from the photo (OCR guidance)'), 'online vision requests must include local OCR as a fallback hint');
 assert.ok(app.includes("setBusyLabel('Reading text from photo…')"), 'photo processing must show a clear OCR status');
