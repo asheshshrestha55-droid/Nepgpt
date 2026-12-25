@@ -29,9 +29,9 @@ export function getPluginCatalog(): PluginManifest[] {
 }
 
 function evaluateExpression(source: string): number | null {
-  const input = source.replace(/\\s+/g, '');
-  if (!input || input.length > 200 || !/^[0-9.+*/^()\\-]+$/.test(input)) return null;
-  const tokens = input.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+|[()+\\-*/^])/g);
+  const input = source.replace(/\s+/g, '');
+  if (!input || input.length > 200 || !/^[0-9.+*/^()\-]+$/.test(input)) return null;
+  const tokens = input.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^])/g);
   if (!tokens || tokens.join('') !== input || tokens.length > 80) return null;
   let index = 0;
   function primary(): number {
@@ -43,7 +43,7 @@ function evaluateExpression(source: string): number | null {
       if (tokens[index++] !== ')') throw new Error('parenthesis');
       return result;
     }
-    if (!token || !/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(token)) throw new Error('number');
+    if (!token || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) throw new Error('number');
     return Number(token);
   }
   function power(): number {
