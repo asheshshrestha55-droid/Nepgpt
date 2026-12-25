@@ -13,7 +13,9 @@ assert.ok(app.includes('launchImageLibraryAsync'), 'users must be able to choose
 assert.ok(app.includes('ImageManipulator.manipulateAsync'), 'photos must be resized/compressed on-device');
 assert.ok(app.includes('recognizePhotoOffline(attachment.uri)'), 'photos must be processed by local OCR');
 assert.ok(app.includes('solveOfflinePhotoQuestion(recognizedText)'), 'recognized text must be handled by the offline solver');
-assert.ok(app.includes('answerPhotoWithOfflineVision(attachment.uri, value)'), 'complex photos must use local vision model when installed');
+assert.ok(app.includes('answerPhotoWithOfflineVision(attachment.uri, photoPrompt)'), 'complex offline photos must use local vision model with OCR guidance');
+assert.ok(app.includes('Text extracted from the photo (OCR guidance)'), 'online vision requests must include local OCR as a fallback hint');
+assert.ok(app.includes("setBusyLabel('Reading text from photo…')"), 'photo processing must show a clear OCR status');
 assert.ok(app.includes('downloadOfflineVisionModel'), 'users must be able to install the optional offline vision model');
 assert.ok(app.includes('offlineVisionReady'), 'offline model readiness must control local vision inference');
 assert.ok(app.includes("useState<'online' | 'offline'>('online')"), 'users must get an explicit online/offline mode choice with online as the default');
