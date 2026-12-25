@@ -134,7 +134,13 @@ async function initializeVisionContext(): Promise<LocalLlamaContext> {
   }
 
   try {
-    const initialized = await context.initMultimodal({ path: files.projector, use_gpu: false });
+    let multimodalTimer: ReturnType<typeof setTimeout> | undefined;
+    const initialized = await Promise.race([
+      context.initMultimodal({ path: files.projector, use_gpu: false }),
+      new Promise<never>((_, reject) => {
+        multimodalTimer = setTimeout(() => reject(new Error('The image model setup took longer than 90 seconds. Close other apps and retry.')), 90_000);
+      }),
+    ]).finally(() => { if (multimodalTimer) clearTimeout(multimodalTimer); });
     if (!initialized || !(await context.isMultimodalEnabled())) {
       throw new Error('The native runtime could not initialize the image projector.');
     }
