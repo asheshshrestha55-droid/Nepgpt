@@ -1,7 +1,7 @@
 function tokenize(expression: string): string[] | null {
   if (expression.length > 200) return null;
-  const compact = expression.replace(/\\s+/g, '');
-  const tokens = compact.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+|[()+\\-*/^])/g);
+  const compact = expression.replace(/\s+/g, '');
+  const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^])/g);
   if (!tokens || tokens.length > 100 || tokens.join('') !== compact) return null;
   return tokens;
 }
@@ -18,7 +18,7 @@ function evaluateArithmetic(expression: string): number | null {
       if (tokens[index++] !== ')') throw new Error('Missing closing parenthesis');
       return value;
     }
-    if (!token || !/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(token)) throw new Error('Expected a number');
+    if (!token || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) throw new Error('Expected a number');
     return Number(token);
   }
 
