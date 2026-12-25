@@ -1,8 +1,9 @@
 export function evaluateExpression(source: string): number | null {
   const input = source.replace(/\s+/g, '');
   if (!input || input.length > 200 || !/^[0-9.+*/^()\-]+$/.test(input)) return null;
-  const tokens = input.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^])/g);
-  if (!tokens || tokens.join('') !== input || tokens.length > 80) return null;
+  const matchedTokens = input.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^])/g);
+  if (!matchedTokens || matchedTokens.join('') !== input || matchedTokens.length > 80) return null;
+  const tokens: string[] = matchedTokens;
   let index = 0;
   function primary(): number {
     const token = tokens[index++];
