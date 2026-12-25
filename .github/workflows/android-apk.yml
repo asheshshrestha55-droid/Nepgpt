@@ -105,11 +105,14 @@ jobs:
           body: |
             Direct-install Android APK for NepGPT.
 
-            Download app-release.apk below on an Android device and open it to install.
+            Direct download (always points to the newest full release):
+            https://github.com/${{ github.repository }}/releases/latest/download/app-release.apk
+
+            Download app-release.apk on Android and open it to install.
             Android may ask you to allow installs from the browser or file manager.
 
-            This is an early direct-distribution build, not a Google Play release.
+            This is a direct-distribution Android release, not a Google Play release.
           files: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           draft: false
-          prerelease: true
+          prerelease: false
           generate_release_notes: false
