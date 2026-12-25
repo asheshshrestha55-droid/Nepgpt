@@ -9,8 +9,12 @@ const PROJECTOR_URL = 'https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/res
 const MODEL_MIN_BYTES = 1_000_000_000;
 const PROJECTOR_MIN_BYTES = 400_000_000;
 const TOTAL_ESTIMATED_BYTES = 1_550_000_000;
+const DOWNLOAD_TIMEOUT_MS = 20 * 60 * 1000;
+const INITIALIZATION_TIMEOUT_MS = 120_000;
+const GENERATION_TIMEOUT_MS = 180_000;
 
 type ProgressCallback = (progress: number) => void;
+type GenerationProgress = (generatedTokens: number) => void;
 type LocalLlamaContext = Awaited<ReturnType<typeof initLlama>>;
 
 let activeContext: LocalLlamaContext | null = null;
@@ -21,131 +25,225 @@ function paths() {
   return { model: `${MODEL_DIRECTORY}${MODEL_FILE}`, projector: `${MODEL_DIRECTORY}${PROJECTOR_FILE}` };
 }
 
-export async function getOfflineVisionModelStatus(): Promise<{ ready: boolean; downloadedBytes: number }> {
+function fileSize(info: FileSystem.FileInfo): number {
+  return info.exists && 'size' in info && typeof info.size === 'number' ? info.size : 0;
+}
+
+export async function getOfflineVisionModelStatus(): Promise<{ ready: boolean; downloadedBytes: number; modelBytes: number; projectorBytes: number }> {
   const files = paths();
   const [model, projector] = await Promise.all([FileSystem.getInfoAsync(files.model), FileSystem.getInfoAsync(files.projector)]);
-  const modelSize = model.exists && 'size' in model && typeof model.size === 'number' ? model.size : 0;
-  const projectorSize = projector.exists && 'size' in projector && typeof projector.size === 'number' ? projector.size : 0;
-  return { ready: modelSize >= MODEL_MIN_BYTES && projectorSize >= PROJECTOR_MIN_BYTES, downloadedBytes: modelSize + projectorSize };
+  const modelBytes = fileSize(model);
+  const projectorBytes = fileSize(projector);
+  return {
+    ready: modelBytes >= MODEL_MIN_BYTES && projectorBytes >= PROJECTOR_MIN_BYTES,
+    downloadedBytes: modelBytes + projectorBytes,
+    modelBytes,
+    projectorBytes,
+  };
 }
 
 async function downloadModelPart(url: string, destination: string, minimumBytes: number, alreadyDownloaded: number, onProgress: ProgressCallback): Promise<void> {
   const existing = await FileSystem.getInfoAsync(destination);
-  if (existing.exists && 'size' in existing && typeof existing.size === 'number' && existing.size >= minimumBytes) {
-    onProgress(alreadyDownloaded + existing.size);
+  if (fileSize(existing) >= minimumBytes) {
+    onProgress(alreadyDownloaded + fileSize(existing));
     return;
   }
   if (existing.exists) await FileSystem.deleteAsync(destination, { idempotent: true });
   const temporaryPath = `${destination}.partial`;
   await FileSystem.deleteAsync(temporaryPath, { idempotent: true });
-  const task = FileSystem.createDownloadResumable(url, temporaryPath, {}, (event) => onProgress(alreadyDownloaded + event.totalBytesWritten));
+  const task = FileSystem.createDownloadResumable(url, temporaryPath, {}, (event) => {
+    onProgress(alreadyDownloaded + event.totalBytesWritten);
+  });
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    const result = await task.downloadAsync();
-    if (!result || result.status < 200 || result.status >= 300) throw new Error('The model download did not complete successfully.');
+    const download = task.downloadAsync();
+    const result = await Promise.race([
+      download,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          void task.pauseAsync().catch(() => {});
+          reject(new Error('The offline model download stalled for too long. Check your connection and retry; completed model files will be kept.'));
+        }, DOWNLOAD_TIMEOUT_MS);
+      }),
+    ]);
+    if (!result || result.status < 200 || result.status >= 300) {
+      throw new Error(`The model download failed (HTTP ${result?.status ?? 'no response'}).`);
+    }
     const info = await FileSystem.getInfoAsync(temporaryPath);
-    if (!info.exists || !('size' in info) || typeof info.size !== 'number' || info.size < minimumBytes) {
+    if (fileSize(info) < minimumBytes) {
       throw new Error('The downloaded model file is incomplete. Please retry the download.');
     }
+    await FileSystem.deleteAsync(destination, { idempotent: true });
     await FileSystem.moveAsync({ from: temporaryPath, to: destination });
   } catch (error) {
+    await task.pauseAsync().catch(() => {});
     await FileSystem.deleteAsync(temporaryPath, { idempotent: true }).catch(() => {});
     throw error;
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
 
 export async function downloadOfflineVisionModel(onProgress: ProgressCallback): Promise<void> {
   const available = await FileSystem.getFreeDiskStorageAsync();
-  if (available < 2_000_000_000) throw new Error('Please free at least 2 GB of phone storage before downloading the offline vision model.');
+  if (available < 2_000_000_000) {
+    throw new Error('Please free at least 2 GB of phone storage before downloading the offline AI model.');
+  }
   await FileSystem.makeDirectoryAsync(MODEL_DIRECTORY, { intermediates: true });
   const files = paths();
   await downloadModelPart(MODEL_URL, files.model, MODEL_MIN_BYTES, 0, onProgress);
-  const modelInfo = await FileSystem.getInfoAsync(files.model);
-  const modelBytes = modelInfo.exists && 'size' in modelInfo ? Number(modelInfo.size || 0) : 0;
+  const modelBytes = fileSize(await FileSystem.getInfoAsync(files.model));
   await downloadModelPart(PROJECTOR_URL, files.projector, PROJECTOR_MIN_BYTES, modelBytes, onProgress);
   const finalStatus = await getOfflineVisionModelStatus();
-  if (!finalStatus.ready) throw new Error('Offline vision model verification failed. Please retry the download.');
+  if (!finalStatus.ready) {
+    throw new Error('Offline model verification failed. The files are incomplete; please retry the download.');
+  }
   onProgress(TOTAL_ESTIMATED_BYTES);
+}
+
+async function initializeVisionContext(): Promise<LocalLlamaContext> {
+  const files = paths();
+  if (!(await getOfflineVisionModelStatus()).ready) {
+    throw new Error('The offline AI model is not fully installed. Connect to the internet and download it first.');
+  }
+
+  const initialization = initLlama({
+    model: files.model,
+    n_ctx: 2048,
+    n_batch: 128,
+    n_gpu_layers: 0,
+    ctx_shift: false,
+  });
+
+  let context: LocalLlamaContext;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    context = await Promise.race([
+      initialization,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('The offline AI model took longer than 2 minutes to start. This phone may not have enough free memory; close other apps and try again.')), INITIALIZATION_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (error) {
+    // If native initialization completes after the UI timeout, release the late
+    // context rather than leaving a large model allocated in the background.
+    void initialization.then((lateContext) => lateContext.release().catch(() => {})).catch(() => {});
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+
+  try {
+    let multimodalTimer: ReturnType<typeof setTimeout> | undefined;
+    const initialized = await Promise.race([
+      context.initMultimodal({ path: files.projector, use_gpu: false }),
+      new Promise<never>((_, reject) => {
+        multimodalTimer = setTimeout(() => reject(new Error('The image model setup took longer than 90 seconds. Close other apps and retry.')), 90_000);
+      }),
+    ]).finally(() => { if (multimodalTimer) clearTimeout(multimodalTimer); });
+    if (!initialized || !(await context.isMultimodalEnabled())) {
+      throw new Error('The native runtime could not initialize the image projector.');
+    }
+    const support = await context.getMultimodalSupport();
+    if (!support.vision) throw new Error('The installed model does not expose image understanding on this device.');
+    return context;
+  } catch (error) {
+    await context.release().catch(() => {});
+    const detail = error instanceof Error ? error.message : 'unknown native runtime error';
+    throw new Error(`Advanced offline AI could not start on this phone: ${detail}`);
+  }
 }
 
 async function getVisionContext(): Promise<LocalLlamaContext> {
   if (activeContext && multimodalReady) return activeContext;
   if (contextInitialization) return contextInitialization;
 
-  contextInitialization = (async () => {
-    const files = paths();
-    if (!(await getOfflineVisionModelStatus()).ready) {
-      throw new Error('Download the advanced offline vision model first.');
-    }
-
-    let context: LocalLlamaContext | null = null;
-    try {
-      // Keep CPU memory use bounded for a mobile device.
-      context = await initLlama({
-        model: files.model,
-        n_ctx: 2048,
-        n_batch: 128,
-        n_gpu_layers: 0,
-        ctx_shift: false,
-      });
-      const initialized = await context.initMultimodal({ path: files.projector, use_gpu: false });
-      if (!initialized || !(await context.isMultimodalEnabled())) {
-        throw new Error('The native runtime could not initialize the image projector.');
-      }
-      const support = await context.getMultimodalSupport();
-      if (!support.vision) {
-        throw new Error('The installed model does not expose image understanding on this device.');
-      }
-
-      activeContext = context;
-      multimodalReady = true;
-      return context;
-    } catch (error) {
-      // A failed projector setup must not leave a half-initialized native context
-      // allocated; otherwise the next attempt can fail from memory pressure.
-      if (context) await context.release().catch(() => {});
-      const detail = error instanceof Error ? error.message : 'unknown native runtime error';
-      throw new Error(`Advanced offline AI could not start on this phone: ${detail}`);
-    }
-  })();
-
+  contextInitialization = initializeVisionContext();
   try {
-    return await contextInitialization;
+    const context = await contextInitialization;
+    activeContext = context;
+    multimodalReady = true;
+    return context;
   } finally {
     contextInitialization = null;
   }
 }
 
-export async function answerPhotoWithOfflineVision(imageUri: string, question: string): Promise<string> {
+async function runLocalCompletion(
+  context: LocalLlamaContext,
+  params: Parameters<LocalLlamaContext['completion']>[0],
+  onProgress?: GenerationProgress,
+): Promise<string> {
+  let generatedTokens = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const generation = context.completion(params, (data) => {
+    if (data.token) {
+      generatedTokens += 1;
+      onProgress?.(generatedTokens);
+    }
+  });
+  try {
+    const result = await Promise.race([
+      generation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Offline AI stopped responding after 3 minutes. I stopped the local generation so you can retry; no internet or AI credits were used.')), GENERATION_TIMEOUT_MS);
+      }),
+    ]);
+    const answer = result.text?.trim();
+    if (!answer) throw new Error('Offline AI finished without an answer. Try a shorter question.');
+    return answer;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'unknown local model error';
+    await context.stopCompletion().catch(() => {});
+    if (activeContext === context) {
+      activeContext = null;
+      multimodalReady = false;
+    }
+    await context.release().catch(() => {});
+    throw new Error(detail);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const STOP_WORDS = ['</s>', '<|end|>', '<|eot_id|>', '<|end_of_text|>', '<|im_end|>', '<|end_of_turn|>', '<|endoftext|>'];
+
+export async function answerPhotoWithOfflineVision(imageUri: string, question: string, onProgress?: GenerationProgress): Promise<string> {
   const context = await getVisionContext();
   const prompt = question.trim() || 'Please solve or explain the task shown in this photo.';
-  const result = await context.completion({
+  const answer = await runLocalCompletion(context, {
     messages: [
-      { role: 'system', content: 'You are NepGPT, an accurate educational assistant running fully offline on the user’s phone. Inspect the image carefully. Solve the actual question, not a guessed question. For maths and science, explain the method step by step and check the result. For diagrams, charts and tables, describe the relevant visual evidence before reasoning. If any text or visual detail is unreadable, say exactly what is unclear and ask for a clearer crop instead of inventing it. Answer in the same language as the question when possible, preserving Nepali, Hindi, English and Japanese scripts.' },
+      {
+        role: 'system',
+        content: 'You are NepGPT, an accurate educational assistant running fully offline on the user’s phone. Inspect the image carefully. Solve the actual question, not a guessed question. For maths and science, explain the method step by step and check the result. For diagrams, charts and tables, describe the relevant visual evidence before reasoning. If any text or visual detail is unreadable, say exactly what is unclear and ask for a clearer crop instead of inventing it. Answer in the same language as the question when possible, preserving Nepali, Hindi, English and Japanese scripts. Be direct and do not reveal private chain-of-thought.',
+      },
       { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: imageUri } }] },
     ],
-    n_predict: 768,
+    n_predict: 512,
     temperature: 0.2,
     top_p: 0.85,
-  });
-  const answer = result.text?.trim();
-  if (!answer) throw new Error('The offline vision model did not return an answer. Try a clearer photo or a shorter question.');
+    enable_thinking: false,
+    stop: STOP_WORDS,
+  }, onProgress);
   return `${answer}\n\n— Answered locally on this device; no AI API credits used.`;
 }
 
-
-export async function answerTextWithOfflineVision(question: string): Promise<string> {
+export async function answerTextWithOfflineVision(question: string, onProgress?: GenerationProgress): Promise<string> {
   const context = await getVisionContext();
-  const result = await context.completion({
+  const answer = await runLocalCompletion(context, {
     messages: [
-      { role: 'system', content: 'You are NepGPT, an accurate assistant running fully offline on the user’s phone. Answer clearly and carefully. For maths and science, show the steps and check the result. If uncertain, say so. Answer in the same language as the user when possible, preserving Nepali, Hindi, English and Japanese scripts.' },
+      {
+        role: 'system',
+        content: 'You are NepGPT, an accurate assistant running fully offline on the user’s phone. Answer clearly and carefully. For maths and science, show concise steps and check the result. If uncertain, say so. Answer in the same language as the user when possible, preserving Nepali, Hindi, English and Japanese scripts. Do not reveal private chain-of-thought.',
+      },
       { role: 'user', content: question.trim() },
     ],
-    n_predict: 768,
+    n_predict: 384,
     temperature: 0.2,
     top_p: 0.85,
-  });
-  const answer = result.text?.trim();
-  if (!answer) throw new Error('The offline model did not return an answer. Try a shorter question.');
+    enable_thinking: false,
+    stop: STOP_WORDS,
+  }, onProgress);
   return `${answer}\n\n— Answered locally on this device; no AI API credits used.`;
 }
 
