@@ -282,7 +282,7 @@ export async function POST(request: NextRequest) {
     const message = error instanceof Error ? error.message : '';
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       return Response.json(
-        { error: 'The AI provider took too long to respond. Please try again in a moment.' },
+        { error: safeProviderErrorMessage(error, requestHasImage) },
         { status: 504 },
       );
     }
