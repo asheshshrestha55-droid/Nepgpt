@@ -1,7 +1,8 @@
 function tokenize(expression: string): string[] | null {
+  if (expression.length > 200) return null;
   const compact = expression.replace(/\s+/g, '');
   const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^])/g);
-  if (!tokens || tokens.join('') !== compact) return null;
+  if (!tokens || tokens.length > 100 || tokens.join('') !== compact) return null;
   return tokens;
 }
 
@@ -12,8 +13,6 @@ function evaluateArithmetic(expression: string): number | null {
 
   function primary(): number {
     const token = tokens[index++];
-    if (token === '+') return primary();
-    if (token === '-') return -primary();
     if (token === '(') {
       const value = addSub();
       if (tokens[index++] !== ')') throw new Error('Missing closing parenthesis');
@@ -27,16 +26,24 @@ function evaluateArithmetic(expression: string): number | null {
     const value = primary();
     if (tokens[index] === '^') {
       index++;
-      return Math.pow(value, power());
+      const exponent = unary();
+      if (Math.abs(exponent) > 100) throw new Error('Exponent is outside the supported range');
+      return Math.pow(value, exponent);
     }
     return value;
   }
 
+  function unary(): number {
+    if (tokens[index] === '+') { index++; return unary(); }
+    if (tokens[index] === '-') { index++; return -unary(); }
+    return power();
+  }
+
   function multiplyDivide(): number {
-    let value = power();
+    let value = unary();
     while (tokens[index] === '*' || tokens[index] === '/') {
       const operator = tokens[index++];
-      const right = power();
+      const right = unary();
       if (operator === '/' && right === 0) throw new Error('Division by zero');
       value = operator === '*' ? value * right : value / right;
     }
@@ -55,7 +62,7 @@ function evaluateArithmetic(expression: string): number | null {
 
   try {
     const result = addSub();
-    if (index !== tokens.length || !Number.isFinite(result)) return null;
+    if (index !== tokens.length || !Number.isFinite(result) || Math.abs(result) > 1_000_000_000_000) return null;
     return Math.abs(result) < 1e-10 ? 0 : Number(result.toFixed(8));
   } catch {
     return null;
@@ -76,7 +83,7 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
   const normalized = normalizeMathText(text);
   const answers: Array<{ expression: string; answer: number }> = [];
   const seen = new Set<string>();
-  const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
+  const pattern = /[\d.()\s+\-*/^]+/g;
 
   for (const line of normalized.split(/\r?\n/)) {
     for (const match of line.matchAll(pattern)) {
@@ -90,6 +97,13 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
     }
   }
   return answers;
+}
+
+export function solveOfflineTextQuestion(question: string): string | null {
+  const answers = extractArithmeticAnswers(question);
+  if (!answers.length) return null;
+  const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
+  return `Solved on your device — no AI credits used:\n\n${solutions}\n\nThis basic offline solver handles arithmetic expressions without downloading or starting the advanced AI model.`;
 }
 
 export function solveOfflinePhotoQuestion(recognizedText: string): string {

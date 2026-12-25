@@ -1,0 +1,81 @@
+name: Configure Expo Updates
+
+on:
+  push:
+    branches:
+      - fix/android-offline-arithmetic
+    paths:
+      - .github/workflows/configure-expo-updates.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nepgpt-expo-updates-setup
+  cancel-in-progress: false
+
+jobs:
+  configure:
+    name: Configure EAS Update safely
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify Expo token is available
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is missing. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install SDK-compatible expo-updates
+        working-directory: apps/mobile
+        run: npx expo install expo-updates
+
+      - name: Verify Expo account authentication
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest whoami
+
+      - name: Configure EAS Update using the official CLI
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest update:configure --non-interactive
+
+      - name: Run local validation
+        working-directory: apps/mobile
+        run: |
+          npx --yes expo-doctor
+          npm run test:offline-photo
+          npm run test:mobile-interactions
+
+      - name: Commit generated configuration
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/app.json apps/mobile/eas.json apps/mobile/package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No EAS Update configuration changes were generated."
+            exit 0
+          fi
+          git commit -m "chore: configure EAS Update"
+          git push

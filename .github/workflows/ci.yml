@@ -33,6 +33,17 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Preserve generated root npm lockfile for review
+        run: test -s package-lock.json
+
+      - name: Upload generated root npm lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: NepGPT-generated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Validate Expo SDK and React Native dependency compatibility
         working-directory: apps/mobile
         run: npx --yes expo-doctor
