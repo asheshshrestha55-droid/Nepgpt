@@ -161,10 +161,32 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
         : language === 'ja'
           ? '端末内で計算しました。インターネットやAIクレジットは不要です:'
           : 'Solved on your device — no AI credits used:';
-    return `${heading}\n\n${solutions}\n\nThis offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem, handwriting, or complex diagram.\n\nText read from the photo:\n${text}`;
+    const explanation = language === 'ne'
+      ? 'यो अफलाइन समाधानले अंकगणित र सामान्य प्रतिशतका प्रश्न हल गर्छ। सबै शब्दसमस्या वा जटिल चित्र अझै बुझ्न सक्दैन।'
+      : language === 'hi'
+        ? 'यह ऑफलाइन समाधान अंकगणित और सामान्य प्रतिशत के प्रश्न हल करता है। यह अभी हर शब्द-समस्या या जटिल चित्र नहीं समझ सकता।'
+        : language === 'ja'
+          ? 'このオフライン機能は計算と一般的な百分率の問題に対応します。すべての文章題や複雑な図を理解できるわけではありません。'
+          : 'This offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem or complex diagram.';
+    const readTextLabel = language === 'ne'
+      ? 'तस्बिरबाट पढिएको पाठ:'
+      : language === 'hi'
+        ? 'तस्वीर से पढ़ा गया पाठ:'
+        : language === 'ja'
+          ? '写真から読み取ったテキスト:'
+          : 'Text read from the photo:';
+    return `${heading}\n\n${solutions}\n\n${explanation}\n\n${readTextLabel}\n${text}`;
   }
 
-  return `I read this photo on your device without using AI credits, but this offline version could not confidently solve the question yet. It supports arithmetic and common percentage questions; algebra, longer word problems, handwriting, and complex diagrams need further work.\n\nText read from the photo:\n${text}`;
+  const language = detectOfflineLanguage(text);
+  const message = language === 'ne'
+    ? 'मैले तस्बिरको पाठ उपकरणमै पढेँ, तर यो अफलाइन संस्करणले प्रश्न विश्वस्त रूपमा हल गर्न सकेन।'
+    : language === 'hi'
+      ? 'मैंने तस्वीर का पाठ डिवाइस पर पढ़ा, लेकिन यह ऑफलाइन संस्करण प्रश्न को भरोसे से हल नहीं कर सका।'
+      : language === 'ja'
+        ? '写真の文字を端末内で読み取りましたが、このオフライン版では問題を確実に解けませんでした。'
+        : 'I read this photo on your device, but this offline version could not confidently solve the question yet.';
+  return `${message}\n\nText read from the photo:\n${text}`;
 }
 
 export function solveOfflineTextQuestion(question: string): string | null {
