@@ -103,3 +103,13 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /chatMode === 'online' && !attachment && directImageIntent/);
     assert.match(source, /await createImage\(value\)/);
   });
+
+
+  it('offers editable DOCX, PPTX and XLSX exports in the assistant response actions', () => {
+    assert.match(source, /exportGeneratedOfficeFile\(API_URL, token, format/);
+    assert.match(source, /exportOffice\(item.content, 'docx'\)/);
+    assert.match(source, /exportOffice\(item.content, 'pptx'\)/);
+    assert.match(source, /exportOffice\(item.content, 'xlsx'\)/);
+    assert.match(source, /Create a presentation \(PPTX \/ PDF\)/);
+    assert.match(source, /Create a spreadsheet \(CSV \/ XLSX\)/);
+  });
