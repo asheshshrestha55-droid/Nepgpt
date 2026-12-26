@@ -56,6 +56,11 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /requiresOnDeviceRecognition: requiresOfflineSpeech/);
     assert.match(source, /offline speech pack/i);
   });
+  it('uses the local knowledge library before requiring the large model and grounds model prompts', () => {
+    assert.match(source, /answerOfflineKnowledgeQuestion\(value\)/);
+    const offlineVision = readFileSync(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
+    assert.match(offlineVision, /formatOfflineKnowledgeContext\(question\)/);
+  });
   it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
     assert.match(source, /controller\.abort\(\), 12_000/);
