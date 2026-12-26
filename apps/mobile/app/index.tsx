@@ -646,7 +646,7 @@ export default function Home() {
                     </View>
                     {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: '100%', height: 280, borderRadius: 14, marginBottom: 12, backgroundColor: '#181818' }} />}
                     <Text selectable style={{ color: '#e4e4e7', lineHeight: 24, fontSize: 15 }}>{item.content}</Text>
-                    {!!item.imageUri && <Pressable onPress={() => void exportImage(item.imageUri!)} style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030', marginBottom: 8 }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Save as JPEG</Text></Pressable>}
+                    {!!item.imageUri && <Pressable onPress={() => void exportImage(item.imageUri!)} style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030', marginBottom: 8 }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Save JPEG to device</Text></Pressable>}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                       <Pressable onPress={() => void exportPdf(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ PDF</Text></Pressable>
                       <Pressable onPress={() => void exportText(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Text</Text></Pressable>
