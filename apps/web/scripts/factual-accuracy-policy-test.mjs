@@ -23,7 +23,7 @@ assert.ok(route.includes('[SYSTEM_PROMPT, EVIDENCE_GROUNDED_ANSWER_POLICY, knowl
 // Regression fixture based on the unsafe answer observed during NepGPT testing.
 // The checks identify risk signals; they do not independently prove a claim false.
 const unsafeAnswer = `
-Digital Classroom Initiative helped 150 rural schools.
+Digital Classroom Initiative helped 150 schools in rural areas.
 In 2020, 500 teachers received tablets.
 Student outcomes improved by 8–10%.
 These figures are based on official government reports and public disclosures.
