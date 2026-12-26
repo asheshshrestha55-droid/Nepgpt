@@ -163,8 +163,12 @@ export default function Home() {
         'too-many-requests': 'The speech service is receiving too many requests. Wait a moment and try again.',
       };
       const explanation = messages[event.error] || 'Voice input could not start. Please try again.';
+      const offlineExplanation = chatMode === 'offline'
+        && ['language-not-supported', 'service-not-allowed', 'network'].includes(event.error)
+        ? `Offline speech recognition for ${voiceLanguage} is unavailable or its language pack is not installed. Connect once to install the offline speech pack, then try again. You can still type offline.`
+        : explanation;
       const detail = typeof event.message === 'string' && event.message.trim() ? ` Details: ${event.message.trim()}` : ` (code: ${event.error})`;
-      setVoiceError(`${explanation}${detail}`);
+      setVoiceError(`${offlineExplanation}${detail}`);
     }
   });
 
