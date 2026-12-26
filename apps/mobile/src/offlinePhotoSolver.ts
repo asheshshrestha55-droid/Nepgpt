@@ -1,4 +1,11 @@
-import { detectOfflineLanguage } from './offlineKnowledge';
+function detectMathLanguage(question: string): 'ne' | 'hi' | 'ja' | 'en' {
+  if (/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]/u.test(question)) return 'ja';
+  if (/[\\p{Script=Devanagari}]/u.test(question)) {
+    if (/(नेपाली|नेपालको|नेपालमा|मात्रा|छु|छ|छन्|हुन्छ|गर्नु|कसरी|लाई|बाट|को|विधि|गणितको|पढाइ|अध्ययन)/u.test(question)) return 'ne';
+    if (/(हिंदी|हिन्दी|है|हैं|का|की|के|में|क्या|क्यों|और|पद्धति|करना|बताइए|बताओ)/u.test(question)) return 'hi';
+  }
+  return 'en';
+}
 
 function tokenize(expression: string): string[] | null {
   const compact = expression.replace(/\s+/g, '');
@@ -153,7 +160,7 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
     const solutions = answers.map(({ expression, answer }, index) =>
       `${index + 1}. ${expression} = ${answer}`
     ).join('\n');
-    const language = detectOfflineLanguage(text);
+    const language = detectMathLanguage(text);
     const heading = language === 'ne'
       ? 'तपाईंको उपकरणमै हल गरियो — इन्टरनेट वा AI क्रेडिट आवश्यक छैन:'
       : language === 'hi'
@@ -178,7 +185,7 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
     return `${heading}\n\n${solutions}\n\n${explanation}\n\n${readTextLabel}\n${text}`;
   }
 
-  const language = detectOfflineLanguage(text);
+  const language = detectMathLanguage(text);
   const message = language === 'ne'
     ? 'मैले तस्बिरको पाठ उपकरणमै पढेँ, तर यो अफलाइन संस्करणले प्रश्न विश्वस्त रूपमा हल गर्न सकेन।'
     : language === 'hi'
@@ -193,7 +200,7 @@ export function solveOfflineTextQuestion(question: string): string | null {
   const answers = extractArithmeticAnswers(question);
   if (!answers.length) return null;
   const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
-  const language = detectOfflineLanguage(question);
+  const language = detectMathLanguage(question);
   const heading = language === 'ne'
     ? 'स्थानीय रूपमा हल गरियो — इन्टरनेट, मोडेल डाउनलोड वा AI क्रेडिट आवश्यक छैन:'
     : language === 'hi'
