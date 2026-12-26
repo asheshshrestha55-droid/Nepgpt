@@ -7,7 +7,7 @@ import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { generateCommunityImage, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
+import { generateCommunityImage, exportGeneratedOfficeFile, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
@@ -385,6 +385,15 @@ export default function Home() {
     }
   }
 
+  async function exportOffice(content: string, format: 'docx' | 'pptx' | 'xlsx') {
+    try {
+      setError('');
+      await exportGeneratedOfficeFile(API_URL, token, format, 'NepGPT generated ' + format.toUpperCase(), content);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the ' + format.toUpperCase() + ' file.');
+    }
+  }
+
   async function exportText(content: string) {
     try {
       setError('');
@@ -671,7 +680,10 @@ export default function Home() {
                     {!!item.imageUri && <Pressable onPress={() => void exportImage(item.imageUri!)} style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030', marginBottom: 8 }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Save JPEG to device</Text></Pressable>}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                       <Pressable onPress={() => void exportPdf(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ PDF</Text></Pressable>
-                      <Pressable onPress={() => void exportText(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Text</Text></Pressable>
+                      <Pressable onPress={() => void exportOffice(item.content, 'docx')} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ DOCX</Text></Pressable>
+                      <Pressable onPress={() => void exportOffice(item.content, 'pptx')} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ PPTX</Text></Pressable>
+                      <Pressable onPress={() => void exportOffice(item.content, 'xlsx')} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ XLSX</Text></Pressable>
+                      <Pressable onPress={() => void exportText(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Source / CSV</Text></Pressable>
                     </View>
                     <Pressable onPress={() => speakReply(item.content)} disabled={!voicePreferenceReady || !voiceRepliesEnabled} accessibilityState={{ disabled: !voicePreferenceReady || !voiceRepliesEnabled }} style={{ alignSelf: 'flex-start', marginTop: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 15, backgroundColor: '#303030', opacity: voiceRepliesEnabled && voicePreferenceReady ? 1 : 0.45 }}><Text style={{ color: '#d4d4d8', fontSize: 12 }}>▶ Listen</Text></Pressable>
                   </View>
