@@ -181,10 +181,10 @@ const QUERY_STOP_WORDS = new Set([
   'の', 'と', 'は', 'が', 'を', 'に', 'で', 'です', 'ます',
 ]);
 
-function detectLanguage(query: string): OfflineKnowledgeLanguage | null {
+export function detectOfflineLanguage(query: string): OfflineKnowledgeLanguage | null {
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)) return 'ja';
   if (/[\p{Script=Devanagari}]/u.test(query)) {
-    if (/(नेपाली|नेपालको|नेपालमा|मात्रा|छु|छ|छन्|हुन्छ|गर्नु|कसरी|लाई|बाट|विधि|गणितको|पढाइ|अध्ययन)/u.test(query)) return 'ne';
+    if (/(नेपाली|नेपालको|नेपालमा|मात्रा|छु|छ|छन्|हुन्छ|गर्नु|कसरी|लाई|बाट|को|विधि|गणितको|पढाइ|अध्ययन)/u.test(query)) return 'ne';
     if (/(हिंदी|हिन्दी|है|हैं|का|की|के|में|क्या|क्यों|और|पद्धति|करना|बताइए|बताओ)/u.test(query)) return 'hi';
     return null;
   }
@@ -196,7 +196,7 @@ export function searchOfflineKnowledge(query: string, limit = 3): OfflineKnowled
   const queryTerms = [...new Set(tokenize(normalized).filter((term) => !QUERY_STOP_WORDS.has(term)))];
   const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.min(5, Math.floor(limit))) : 3;
   if (!normalized || !queryTerms.length || safeLimit === 0) return [];
-  const language = detectLanguage(query);
+  const language = detectOfflineLanguage(query);
 
   return DOCUMENTS.map((document) => {
     const titleTerms = new Set(tokenize(document.title));
@@ -237,7 +237,7 @@ export function formatOfflineKnowledgeContext(query: string): string {
 export function answerOfflineKnowledgeQuestion(query: string): string | null {
   const matches = searchOfflineKnowledge(query, 2);
   if (!matches.length) return null;
-  const language = detectLanguage(query);
+  const language = detectOfflineLanguage(query);
   const heading = language === 'ne'
     ? 'उपकरणमै उपलब्ध ज्ञानबाट:'
     : language === 'hi'
