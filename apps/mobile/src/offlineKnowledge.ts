@@ -202,12 +202,18 @@ export function searchOfflineKnowledge(query: string, limit = 3): OfflineKnowled
     const titleTerms = new Set(tokenize(document.title));
     const keywordTerms = new Set(document.keywords.flatMap(tokenize));
     const contentTerms = new Set(tokenize(document.content));
-    let score = language && document.language === language ? 3 : 0;
+    let score = 0;
+    let matchedTerms = 0;
     for (const term of queryTerms) {
-      if (titleTerms.has(term)) score += 6;
-      if (keywordTerms.has(term)) score += 5;
-      if (contentTerms.has(term)) score += 1;
+      let matched = false;
+      if (titleTerms.has(term)) { score += 6; matched = true; }
+      if (keywordTerms.has(term)) { score += 5; matched = true; }
+      if (contentTerms.has(term)) { score += 1; matched = true; }
+      if (matched) matchedTerms += 1;
     }
+    // A language preference may rank relevant notes, but must never create a
+    // match by itself for an unrelated question.
+    if (matchedTerms > 0 && language && document.language === language) score += 3;
     const title = document.title.normalize('NFKC').toLocaleLowerCase();
     if (normalized.includes(title)) score += 8;
     return { document, score };
