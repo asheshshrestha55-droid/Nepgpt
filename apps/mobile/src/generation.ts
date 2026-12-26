@@ -170,3 +170,30 @@ export async function shareGeneratedPdf(title: string, content: string): Promise
   if (!(await Sharing.isAvailableAsync())) throw new Error('PDF sharing is not available on this device.');
   await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf', dialogTitle: 'Share NepGPT PDF' });
 }
+
+export type OfficeExportFormat = 'docx' | 'pptx' | 'xlsx';
+
+export async function exportGeneratedOfficeFile(
+  apiUrl: string,
+  accessToken: string,
+  format: OfficeExportFormat,
+  title: string,
+  content: string,
+): Promise<void> {
+  if (!accessToken) throw new Error('Sign in again before exporting this file.');
+  const response = await fetch(apiUrl.replace(/\/$/, '') + '/api/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+    body: JSON.stringify({ format, title, content }),
+  });
+  const result = await response.json().catch(() => ({})) as { filename?: string; mimeType?: string; base64?: string; error?: string };
+  if (!response.ok || !result.base64 || !result.filename || !result.mimeType) {
+    throw new Error(result.error || 'NepGPT could not create this export. Please try again.');
+  }
+  const directory = FileSystem.cacheDirectory;
+  if (!directory) throw new Error('File storage is not available on this device.');
+  const uri = directory + result.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  await FileSystem.writeAsStringAsync(uri, result.base64, { encoding: FileSystem.EncodingType.Base64 });
+  if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device.');
+  await Sharing.shareAsync(uri, { mimeType: result.mimeType, dialogTitle: 'Share NepGPT ' + format.toUpperCase() + ' file' });
+}
