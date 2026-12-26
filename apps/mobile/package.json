@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "test:offline-photo": "node --experimental-strip-types --test src/offlinePhotoSolver.test.mjs",
     "test:offline-knowledge": "node --experimental-strip-types --test src/offlineKnowledge.test.mjs",
-    "test:mobile-interactions": "node --test scripts/mobile-interactions.test.mjs",
+    "test:mobile-interactions": "node --test scripts/mobile-interactions.test.mjs src/generation.test.mjs",
     "test:generation": "node --test src/generation.test.mjs"
   },
   "dependencies": {
