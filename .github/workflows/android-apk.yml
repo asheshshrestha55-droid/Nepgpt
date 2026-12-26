@@ -54,6 +54,9 @@ jobs:
       - name: Test bundled multilingual offline knowledge
         run: npm run test:offline-knowledge --workspace @nepgpt/mobile
 
+      - name: Run 1,000-case multilingual offline accuracy benchmark
+        run: npm run test:offline-accuracy --workspace @nepgpt/mobile
+
       - name: Test Android chat interaction reliability
         run: npm run test:mobile-interactions --workspace @nepgpt/mobile
 
