@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 const source = readFileSync(new URL('../app/index.tsx', import.meta.url), 'utf8');
 describe('Android chat interaction reliability contracts', () => {
+  it('uses a safe-area provider and insets on every app screen', () => {
+    const layout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
+    assert.match(layout, /SafeAreaProvider/);
+    assert.match(source, /SafeAreaView from 'react-native-safe-area-context'/);
+    assert.match(source, /edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
+    assert.match(source, /translucent=\{false\}/);
+  });
+  it('persists one global speaker preference and blocks playback while disabled', () => {
+    assert.match(source, /VOICE_REPLIES_KEY = 'nepgpt_voice_replies_enabled'/);
+    assert.match(source, /SecureStore\.getItemAsync\(VOICE_REPLIES_KEY\)/);
+    assert.match(source, /SecureStore\.setItemAsync\(VOICE_REPLIES_KEY, String\(enabled\)\)/);
+    assert.match(source, /if \(!voicePreferenceReady \|\| !voiceRepliesEnabled \|\| !reply\?\.trim\(\)\) return/);
+    assert.match(source, /accessibilityRole="switch"/);
+    assert.match(source, /'🔊' : '🔇'/);
+    assert.match(source, /disabled=\{!voicePreferenceReady \|\| !voiceRepliesEnabled\}/);
+  });
+  it('resizes Android content for the keyboard and keeps composer controls touch sized', () => {
+    const config = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
+    assert.equal(config.expo.android.softwareKeyboardLayoutMode, 'resize');
+    assert.match(source, /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
+    assert.match(source, /minHeight: 42/);
+    assert.match(source, /width: 44, height: 44/);
+  });
   it('uses an in-app photo menu with camera and gallery actions', () => {
     assert.match(source, /<Modal visible={showAttachmentMenu}/);
     assert.match(source, /pickPhoto\('camera'\)/);
