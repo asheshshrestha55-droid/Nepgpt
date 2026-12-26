@@ -38,4 +38,4 @@ for (const phrase of [
 }
 
 
-console.log('PASS professor-style teaching, worked solutions, active learning, academic integrity, multilingual quality, and evidence-grounded answers');
+console.log('PASS answer verification, multilingual quality, uncertainty calibration, code-checking, and retrieved-content boundaries');
