@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
+import { enhanceGraphicPrompt, getGraphicCanvas } from './graphicDesign';
 
 const HORDE_API = 'https://aihorde.net/api/v2';
 const ANONYMOUS_API_KEY = '0000000000';
@@ -17,6 +18,16 @@ function imageDataUri(value: string): string {
     : value.startsWith('R0lGOD') ? 'image/gif'
     : 'image/webp';
   return 'data:' + mime + ';base64,' + value;
+}
+
+async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function readJson(response: Response): Promise<any> {
@@ -34,8 +45,8 @@ export async function generateCommunityImage(
   onProgress: ImageGenerationProgress = () => {},
 ): Promise<string> {
   const cleanPrompt = prompt.trim();
-  if (cleanPrompt.length < 3) throw new Error('Describe the image in a little more detail.');
-  if (cleanPrompt.length > 1200) throw new Error('Image prompts must be 1,200 characters or fewer.');
+  const enhancedPrompt = enhanceGraphicPrompt(cleanPrompt);
+  const canvas = getGraphicCanvas(cleanPrompt);
 
   const headers = {
     'Content-Type': 'application/json',
@@ -52,8 +63,8 @@ export async function generateCommunityImage(
       headers,
       signal: submitController.signal,
       body: JSON.stringify({
-        prompt: cleanPrompt,
-        params: { width: 512, height: 512, steps: 20, cfg_scale: 7, n: 1 },
+        prompt: enhancedPrompt,
+        params: { width: canvas.width, height: canvas.height, steps: 25, cfg_scale: 7, n: 1 },
         nsfw: false,
         censor_nsfw: true,
       }),
@@ -67,10 +78,9 @@ export async function generateCommunityImage(
   const startedAt = Date.now();
   while (Date.now() - startedAt < 5 * 60_000) {
     await new Promise(resolve => setTimeout(resolve, 4_000));
-    const response = await fetch(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
+    const response = await fetchWithTimeout(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
       headers: { 'Client-Agent': CLIENT_AGENT },
-      signal: AbortSignal.timeout(20_000),
-    });
+    }, 20_000);
     const status = await readJson(response);
     if (status.faulted) throw new Error('The community image worker could not complete this request. Please try again.');
     if (status.is_possible === false) throw new Error('No available community worker can create this image right now. Try again later.');
@@ -78,10 +88,9 @@ export async function generateCommunityImage(
     const eta = typeof status.wait_time === 'number' && status.wait_time > 0 ? ' Estimated wait: about ' + Math.ceil(status.wait_time / 60) + ' min.' : '';
     onProgress(queue + eta);
     if (status.done) {
-      const completed = await readJson(await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
+      const completed = await readJson(await fetchWithTimeout(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
         headers: { 'Client-Agent': CLIENT_AGENT },
-        signal: AbortSignal.timeout(30_000),
-      }));
+      }, 30_000));
       const generation = Array.isArray(completed.generations) ? completed.generations.find((item: any) => typeof item.img === 'string') : null;
       if (generation && generation.img) return imageDataUri(generation.img);
       throw new Error('The image request finished without returning an image.');
