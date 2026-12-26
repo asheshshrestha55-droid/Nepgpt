@@ -2,6 +2,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
+import * as MediaLibrary from 'expo-media-library';
 
 const HORDE_API = 'https://aihorde.net/api/v2';
 const ANONYMOUS_API_KEY = '0000000000';
@@ -131,7 +132,7 @@ export async function shareGeneratedImage(imageUri: string): Promise<void> {
     await FileSystem.writeAsStringAsync(sourceUri, imageUri.slice(comma + 1), {
       encoding: FileSystem.EncodingType.Base64,
     });
-  } else if (/^https?:\\/\\//i.test(imageUri)) {
+  } else if (imageUri.startsWith('http://') || imageUri.startsWith('https://')) {
     sourceUri = directory + 'nepgpt-generated-source.img';
     await FileSystem.downloadAsync(imageUri, sourceUri);
   }
@@ -141,15 +142,14 @@ export async function shareGeneratedImage(imageUri: string): Promise<void> {
     compress: 0.92,
     format: ImageManipulator.SaveFormat.JPEG,
   });
-  const jpegUri = directory + 'nepgpt-generated-image.jpg';
+  const jpegUri = directory + 'nepgpt-generated-image-' + Date.now() + '.jpg';
   await FileSystem.copyAsync({ from: converted.uri, to: jpegUri });
 
-  if (!(await Sharing.isAvailableAsync())) throw new Error('JPEG export is not available on this device.');
-  await Sharing.shareAsync(jpegUri, {
-    mimeType: 'image/jpeg',
-    dialogTitle: 'Save NepGPT image as JPEG',
-    UTI: 'public.jpeg',
-  });
+  const permission = await MediaLibrary.requestPermissionsAsync(true);
+  if (!permission.granted) {
+    throw new Error('Photo library permission is needed to save the JPEG. Enable photo access in Android settings and try again.');
+  }
+  await MediaLibrary.createAssetAsync(jpegUri);
 }
 
 export async function shareGeneratedPdf(title: string, content: string): Promise<void> {
