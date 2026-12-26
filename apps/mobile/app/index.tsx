@@ -379,7 +379,7 @@ export default function Home() {
     try {
       setError('');
       const firstLine = content.split(String.fromCharCode(10))[0] || '';
-      const isCsv = firstLine.split(',').length >= 3 && !firstLine.includes('```');
+      const isCsv = firstLine.split(',').length >= 2 && !firstLine.includes('```');
       await shareGeneratedText(content, isCsv ? 'nepgpt-spreadsheet.csv' : 'nepgpt-document.txt', isCsv ? 'text/csv' : 'text/plain');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not export this content.');
