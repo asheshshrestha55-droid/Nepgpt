@@ -83,10 +83,12 @@ function normalizeMathText(value: string): string {
     .replace(/[＝]/g, '=');
 }
 
-function extractPercentageAnswers(normalized: string): Array<{ expression: string; answer: number }> {
-  const answers: Array<{ expression: string; answer: number }> = [];
+function extractPercentageAnswers(normalized: string): Array<{ expression: string; answer: number; position: number }> {
+  const answers: Array<{ expression: string; answer: number; position: number }> = [];
   const seen = new Set<string>();
-  const percentageFirst = /(?<![\d.])(\d+(?:\.\d+)?|\.\d+)\s*(?:%|percent(?:age)?|per\s*cent|प्रतिशत|パーセント)\s*(?:(?:of|को|का|की|の)\s*)?(\d+(?:\.\d+)?|\.\d+)(?![\d.])/giu;
+  // Use horizontal whitespace only so a percentage cannot accidentally bind
+  // to the first number on the next line.
+  const percentageFirst = /(?<![\d.])(\d+(?:\.\d+)?|\.\d+)[ \t]*(?:%|percent(?:age)?|per[ \t]*cent|प्रतिशत|パーセント)[ \t]*(?:(?:of|को|का|की|の)[ \t]*)?(\d+(?:\.\d+)?|\.\d+)(?![\d.])/giu;
   for (const match of normalized.matchAll(percentageFirst)) {
     const percentage = Number(match[1]);
     const base = Number(match[2]);
@@ -94,10 +96,10 @@ function extractPercentageAnswers(normalized: string): Array<{ expression: strin
     const expression = `${percentage}% of ${base}`;
     if (seen.has(expression)) continue;
     seen.add(expression);
-    answers.push({ expression, answer: Number((percentage * base / 100).toFixed(8)) });
+    answers.push({ expression, answer: Number((percentage * base / 100).toFixed(8)), position: match.index ?? 0 });
   }
 
-  const baseFirst = /(?<![\d.])(\d+(?:\.\d+)?|\.\d+)\s*(?:को|का|की|の)\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:%|percent(?:age)?|per\s*cent|प्रतिशत|パーセント)(?![\d.])/giu;
+  const baseFirst = /(?<![\d.])(\d+(?:\.\d+)?|\.\d+)[ \t]*(?:को|का|की|の)[ \t]*(\d+(?:\.\d+)?|\.\d+)[ \t]*(?:%|percent(?:age)?|per[ \t]*cent|प्रतिशत|パーセント)(?![\d.])/giu;
   for (const match of normalized.matchAll(baseFirst)) {
     const base = Number(match[1]);
     const percentage = Number(match[2]);
@@ -105,15 +107,16 @@ function extractPercentageAnswers(normalized: string): Array<{ expression: strin
     const expression = `${percentage}% of ${base}`;
     if (seen.has(expression)) continue;
     seen.add(expression);
-    answers.push({ expression, answer: Number((percentage * base / 100).toFixed(8)) });
+    answers.push({ expression, answer: Number((percentage * base / 100).toFixed(8)), position: match.index ?? 0 });
   }
   return answers;
 }
 export function extractArithmeticAnswers(text: string): Array<{ expression: string; answer: number }> {
   const normalized = normalizeMathText(text);
-  const answers: Array<{ expression: string; answer: number }> = extractPercentageAnswers(normalized);
-  const seen = new Set(answers.map(({ expression }) => expression));
+  const indexedAnswers = extractPercentageAnswers(normalized);
+  const seen = new Set(indexedAnswers.map(({ expression }) => expression));
   const pattern = /[\d.()\s]+(?:[+\-*/^%][\d.()\s]+)+/g;
+  let lineOffset = 0;
 
   for (const line of normalized.split(/\r?\n/)) {
     for (const match of line.matchAll(pattern)) {
@@ -122,13 +125,16 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
       const answer = evaluateArithmetic(expression);
       if (answer === null) continue;
       seen.add(expression);
-      answers.push({ expression, answer });
-      if (answers.length >= 8) return answers;
+      indexedAnswers.push({ expression, answer, position: lineOffset + (match.index ?? 0) });
     }
+    lineOffset += line.length + 1;
   }
-  return answers.slice(0, 8);
-}
 
+  return indexedAnswers
+    .sort((left, right) => left.position - right.position)
+    .slice(0, 8)
+    .map(({ expression, answer }) => ({ expression, answer }));
+}
 export function solveOfflinePhotoQuestion(recognizedText: string): string {
   const text = recognizedText.trim();
   if (!text) {
