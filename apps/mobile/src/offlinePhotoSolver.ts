@@ -108,3 +108,11 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
 
   return `I read this photo on your device without using AI credits, but this first offline version could not confidently solve the question yet. It currently solves arithmetic expressions; algebra, word problems, handwriting, and complex diagrams need further work.\n\nText read from the photo:\n${text}`;
 }
+
+
+export function solveOfflineTextQuestion(question: string): string | null {
+  const answers = extractArithmeticAnswers(question);
+  if (!answers.length) return null;
+  const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
+  return `Solved locally — no internet, account session, model download, or AI credits needed:\n\n${solutions}`;
+}
