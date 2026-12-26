@@ -32,3 +32,11 @@ test('generated images are converted to actual JPEG bytes before export', () => 
   assert.ok(source.includes('MediaLibrary.createAssetAsync(jpegUri)'));
   assert.ok(source.includes("'.jpg'"));
 });
+test('image polling uses Hermes-compatible AbortController timeouts', () => {
+  assert.ok(source.includes('async function fetchWithTimeout'));
+  assert.ok(source.includes('new AbortController()'));
+  assert.ok(source.includes('clearTimeout(timer)'));
+  assert.ok(source.includes("}, 20_000);"));
+  assert.ok(source.includes("}, 30_000));"));
+  assert.equal(source.includes('AbortSignal.timeout'), false);
+});
