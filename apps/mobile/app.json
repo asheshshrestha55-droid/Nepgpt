@@ -16,7 +16,8 @@
       }
     },
     "android": {
-      "package": "com.nepgpt.app"
+      "package": "com.nepgpt.app",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       "expo-router",
