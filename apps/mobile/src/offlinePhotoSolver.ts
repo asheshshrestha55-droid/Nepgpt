@@ -1,6 +1,6 @@
 function detectMathLanguage(question: string): 'ne' | 'hi' | 'ja' | 'en' {
-  if (/[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]/u.test(question)) return 'ja';
-  if (/[\\p{Script=Devanagari}]/u.test(question)) {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(question)) return 'ja';
+  if (/[\p{Script=Devanagari}]/u.test(question)) {
     if (/(नेपाली|नेपालको|नेपालमा|मात्रा|छु|छ|छन्|हुन्छ|गर्नु|कसरी|लाई|बाट|को|विधि|गणितको|पढाइ|अध्ययन)/u.test(question)) return 'ne';
     if (/(हिंदी|हिन्दी|है|हैं|का|की|के|में|क्या|क्यों|और|पद्धति|करना|बताइए|बताओ)/u.test(question)) return 'hi';
   }
