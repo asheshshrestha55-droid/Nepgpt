@@ -391,8 +391,8 @@ export default function Home() {
       const firstLine = trimmed.split(String.fromCharCode(10))[0] || '';
       const csvLines = trimmed.split(String.fromCharCode(10)).filter(Boolean);
       const isCsv = csvLines.length > 1 && firstLine.split(',').length >= 2 && !trimmed.includes('```') && !trimmed.startsWith('#');
-      const mermaidMatch = trimmed.match(/```mermaid\\s*([\\s\\S]*?)```/i);
-      const codeMatch = trimmed.match(/```(javascript|typescript|python|java|kotlin|swift|html|css|sql|bash|json|xml|yaml|rust|go|c|cpp)\\s*([\\s\\S]*?)```/i);
+      const mermaidMatch = trimmed.match(/```mermaid\s*([\s\S]*?)```/i);
+      const codeMatch = trimmed.match(/```(javascript|typescript|python|java|kotlin|swift|html|css|sql|bash|json|xml|yaml|rust|go|c|cpp)\s*([\s\S]*?)```/i);
       if (isCsv) {
         await shareGeneratedText(trimmed, 'nepgpt-spreadsheet.csv', 'text/csv');
       } else if (mermaidMatch) {
