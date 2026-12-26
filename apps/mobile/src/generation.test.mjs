@@ -48,5 +48,5 @@ test('editable Office exports use the authenticated NepGPT backend and preserve 
   assert.ok(source.includes("'/api/export'"));
   assert.ok(source.includes("Authorization: 'Bearer ' + accessToken"));
   assert.ok(source.includes('FileSystem.EncodingType.Base64'));
-  assert.ok(source.includes('application/vnd.openxmlformats-officedocument'));
+  assert.ok(source.includes('mimeType: result.mimeType'));
 });
