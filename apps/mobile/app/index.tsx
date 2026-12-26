@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { AppState, useEffect, useRef, useState } from 'react';
 import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
@@ -9,6 +9,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { fetchLatestAppRelease } from '../src/appUpdate';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
 type PhotoAttachment = { uri: string; dataUrl: string };
@@ -17,6 +18,7 @@ type VoiceLanguage = { code: string; label: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
 const TOKEN_KEY = 'nepgpt_session_token';
 const COOKIE_KEY = 'nepgpt_session_cookie';
+const INSTALLED_APP_BUILD = Number(process.env.EXPO_PUBLIC_APP_BUILD || '0');
 const REQUIRED_VOICE_LANGUAGES: VoiceLanguage[] = [
   { code: 'ne-NP', label: 'नेपाली' },
   { code: 'hi-IN', label: 'हिन्दी' },
@@ -120,6 +122,8 @@ export default function Home() {
   const [voiceError, setVoiceError] = useState('');
   const voiceStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSidebar, setShowSidebar] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<Awaited<ReturnType<typeof fetchLatestAppRelease>>>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [chatMode, setChatMode] = useState<'online' | 'offline'>('online');
@@ -162,6 +166,26 @@ export default function Home() {
       setVoiceError(`${explanation}${detail}`);
     }
   });
+
+  useEffect(() => {
+    let active = true;
+    let lastCheckedAt = 0;
+    const checkForAppUpdate = async () => {
+      if (Date.now() - lastCheckedAt < 15 * 60 * 1000) return;
+      lastCheckedAt = Date.now();
+      try {
+        const update = await fetchLatestAppRelease(INSTALLED_APP_BUILD);
+        if (active && update) setAvailableUpdate(update);
+      } catch {
+        // Update checks are best-effort and must never block chat startup.
+      }
+    };
+    void checkForAppUpdate();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkForAppUpdate();
+    });
+    return () => { active = false; subscription.remove(); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -590,6 +614,24 @@ export default function Home() {
           <Text style={{ color: '#71717a', fontSize: 9, textAlign: 'center', marginTop: 6 }}>NepGPT can make mistakes. Check important information.</Text>
         </View>
       </KeyboardAvoidingView>
+
+      <Modal visible={!!availableUpdate && !updateDismissed} transparent animationType="fade" onRequestClose={() => setUpdateDismissed(true)}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.72)' }}>
+          <View style={{ backgroundColor: '#202020', borderRadius: 22, padding: 22, borderWidth: 1, borderColor: '#454545' }}>
+            <Text style={{ color: '#fff', fontSize: 21, fontWeight: '800', marginBottom: 9 }}>NepGPT update available</Text>
+            <Text style={{ color: '#d4d4d8', fontSize: 14, lineHeight: 21, marginBottom: 18 }}>
+              A newer version of NepGPT is ready to install ({availableUpdate?.name || availableUpdate?.tag}).
+              Download it to get the latest improvements.
+            </Text>
+            <Pressable onPress={() => { if (availableUpdate?.downloadUrl) void Linking.openURL(availableUpdate.downloadUrl).catch(() => setError('Could not open the APK download. Please try again later.')); }} style={{ backgroundColor: '#f4f4f5', borderRadius: 13, padding: 14, alignItems: 'center', marginBottom: 9 }}>
+              <Text style={{ color: '#171717', fontWeight: '800' }}>Download update</Text>
+            </Pressable>
+            <Pressable onPress={() => setUpdateDismissed(true)} style={{ padding: 11, alignItems: 'center' }}>
+              <Text style={{ color: '#d4d4d8', fontWeight: '600' }}>Not now</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={showSidebar} animationType="slide" transparent onRequestClose={() => setShowSidebar(false)}>
         <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
