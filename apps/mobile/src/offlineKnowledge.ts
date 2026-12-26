@@ -175,8 +175,8 @@ function tokenize(value: string): string[] {
 function detectLanguage(query: string): OfflineKnowledgeLanguage | null {
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)) return 'ja';
   if (/[\p{Script=Devanagari}]/u.test(query)) {
-    if (/(नेपाली|नेपाल|मात्रा|छु|हुन्छ|गर्नु|कसरी)/u.test(query)) return 'ne';
-    if (/(हिंदी|हिन्दी|है|हैं|का|की|में|क्या|क्यों)/u.test(query)) return 'hi';
+    if (/(नेपाली|नेपालको|नेपालमा|मात्रा|छु|छ|छन्|हुन्छ|गर्नु|कसरी|लाई|बाट|विधि|गणितको|पढाइ|अध्ययन)/u.test(query)) return 'ne';
+    if (/(हिंदी|हिन्दी|है|हैं|का|की|के|में|क्या|क्यों|और|पद्धति|करना|बताइए|बताओ)/u.test(query)) return 'hi';
     return null;
   }
   return /[a-z]/i.test(query) ? 'en' : null;
