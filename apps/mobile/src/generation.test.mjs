@@ -35,8 +35,18 @@ test('generated images are converted to actual JPEG bytes before export', () => 
 
 
 test('Android image polling uses a compatible AbortController timeout helper', () => {
-  assert.ok(source.includes('function createTimeoutSignal(timeoutMs: number)'));
-  assert.ok(source.includes('createTimeoutSignal(20_000)'));
-  assert.ok(source.includes('createTimeoutSignal(30_000)'));
+  assert.ok(source.includes('async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number)'));
+  assert.ok(source.includes("'/generate/check/'"));
+  assert.ok(source.includes("'/generate/status/'"));
+  assert.ok(source.includes('clearTimeout(timer)'));
   assert.ok(!source.includes('signal: AbortSignal.timeout('));
+});
+
+
+test('editable Office exports use the authenticated NepGPT backend and preserve file extensions', () => {
+  assert.ok(source.includes("export type OfficeExportFormat = 'docx' | 'pptx' | 'xlsx'"));
+  assert.ok(source.includes("'/api/export'"));
+  assert.ok(source.includes("Authorization: 'Bearer ' + accessToken"));
+  assert.ok(source.includes('FileSystem.EncodingType.Base64'));
+  assert.ok(source.includes('application/vnd.openxmlformats-officedocument'));
 });
