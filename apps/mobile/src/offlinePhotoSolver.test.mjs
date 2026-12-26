@@ -69,8 +69,8 @@ describe('offline arithmetic solver', () => {
 
 describe('offline text arithmetic solver', () => {
   it('solves plain arithmetic without loading the AI model', () => {
-    assert.match(solveOfflineTextQuestion('2+2') || '', /2\\+2 = 4/);
-    assert.match(solveOfflineTextQuestion('What is 3 * 4?') || '', /3 \\* 4 = 12/);
+    assert.match(solveOfflineTextQuestion('2+2') || '', /2\+2 = 4/);
+    assert.match(solveOfflineTextQuestion('What is 3 * 4?') || '', /3 \* 4 = 12/);
     assert.match(solveOfflineTextQuestion('८० को २५ प्रतिशत') || '', /स्थानीय रूपमा हल गरियो/);
     assert.match(solveOfflineTextQuestion('80 का 25 प्रतिशत') || '', /स्थानीय रूप से हल किया गया/);
     assert.match(solveOfflineTextQuestion('80の25%') || '', /端末内で計算しました/);
