@@ -32,3 +32,11 @@ test('generated images are converted to actual JPEG bytes before export', () => 
   assert.ok(source.includes('MediaLibrary.createAssetAsync(jpegUri)'));
   assert.ok(source.includes("'.jpg'"));
 });
+
+
+test('Android image polling uses a compatible AbortController timeout helper', () => {
+  assert.ok(source.includes('function createTimeoutSignal(timeoutMs: number)'));
+  assert.ok(source.includes('createTimeoutSignal(20_000)'));
+  assert.ok(source.includes('createTimeoutSignal(30_000)'));
+  assert.ok(!source.includes('signal: AbortSignal.timeout('));
+});
