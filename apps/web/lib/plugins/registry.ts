@@ -1,0 +1,76 @@
+import { tool } from 'ai';
+import { z } from 'zod';
+import { searchStoredKnowledge } from '../db';
+import { evaluateExpression } from './calculator';
+
+export const DEFAULT_PLUGIN_IDS = ['calculator', 'knowledge_search'] as const;
+
+export type PluginManifest = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  available: boolean;
+  requiresConnection: boolean;
+};
+
+const PLUGIN_CATALOG: PluginManifest[] = [
+  { id: 'calculator', name: 'Calculator', description: 'Solve arithmetic expressions and check calculations.', category: 'Productivity', available: true, requiresConnection: false },
+  { id: 'knowledge_search', name: 'NepGPT Knowledge Library', description: 'Search approved NepGPT learning notes and reference documents.', category: 'Research', available: true, requiresConnection: false },
+  { id: 'web_search', name: 'Web Search', description: 'Search current websites and return source links.', category: 'Research', available: false, requiresConnection: true },
+  { id: 'github', name: 'GitHub', description: 'Connect repositories, issues, pull requests, and code.', category: 'Development', available: false, requiresConnection: true },
+  { id: 'google_drive', name: 'Google Drive', description: 'Find and use files from your Google Drive.', category: 'Files', available: false, requiresConnection: true },
+  { id: 'dropbox', name: 'Dropbox', description: 'Search and work with files in Dropbox.', category: 'Files', available: false, requiresConnection: true },
+  { id: 'gmail', name: 'Gmail', description: 'Search messages and prepare email actions with permission.', category: 'Communication', available: false, requiresConnection: true },
+  { id: 'calendar', name: 'Calendar', description: 'Read and manage calendar events with permission.', category: 'Productivity', available: false, requiresConnection: true },
+  { id: 'notion', name: 'Notion', description: 'Search and organize your Notion workspace.', category: 'Productivity', available: false, requiresConnection: true },
+];
+
+export function getPluginCatalog(): PluginManifest[] {
+  return PLUGIN_CATALOG.map((plugin) => ({ ...plugin }));
+}
+
+
+export function createEnabledPluginTools(pluginIds: string[]) {
+  const enabled = new Set(pluginIds);
+  const tools: Record<string, any> = {};
+
+  if (enabled.has('calculator')) {
+    tools.calculate = tool({
+      description: 'Evaluate a basic arithmetic expression exactly. Use for calculations instead of guessing. Supports +, -, *, /, ^, decimals, and parentheses.',
+      parameters: z.object({
+        expression: z.string().max(200).describe('The arithmetic expression to evaluate, without prose.'),
+      }).strict(),
+      execute: async ({ expression }: { expression: string }) => {
+        const result = evaluateExpression(expression);
+        return result === null
+          ? { ok: false, message: 'Expression is invalid or outside the supported arithmetic range.' }
+          : { ok: true, expression, result };
+      },
+    });
+  }
+
+  if (enabled.has('knowledge_search')) {
+    tools.search_knowledge = tool({
+      description: 'Search NepGPT approved knowledge-library documents for relevant facts, language notes, or study material. Use this when the answer needs stored reference material.',
+      parameters: z.object({
+        query: z.string().min(2).max(500).describe('A concise search phrase.'),
+      }).strict(),
+      execute: async ({ query }: { query: string }) => {
+        const documents = await searchStoredKnowledge(query, 4);
+        return {
+          count: documents.length,
+          results: documents.map((document: any) => ({
+            title: String(document.title || '').slice(0, 160),
+            category: String(document.category || '').slice(0, 80),
+            language: String(document.language || '').slice(0, 40),
+            excerpt: String(document.content || '').slice(0, 1800),
+            sourceUrl: typeof document.source_url === 'string' ? document.source_url : null,
+          })),
+        };
+      },
+    });
+  }
+
+  return tools;
+}

@@ -14,9 +14,13 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; imageU
 type PhotoAttachment = { uri: string; dataUrl: string };
 type Conversation = { id: string; title: string };
 type VoiceLanguage = { code: string; label: string };
+type PluginManifest = { id: string; name: string; description: string; category: string; available: boolean; requiresConnection: boolean };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
 const TOKEN_KEY = 'nepgpt_session_token';
 const COOKIE_KEY = 'nepgpt_session_cookie';
+const VOICE_REPLIES_KEY = 'nepgpt_voice_replies_enabled';
+const ENABLED_PLUGINS_KEY = 'nepgpt_enabled_plugins';
+const DEFAULT_PLUGIN_IDS = ['calculator', 'knowledge_search'];
 const REQUIRED_VOICE_LANGUAGES: VoiceLanguage[] = [
   { code: 'ne-NP', label: 'नेपाली' },
   { code: 'hi-IN', label: 'हिन्दी' },
@@ -115,6 +119,12 @@ export default function Home() {
   const [voiceLanguage, setVoiceLanguage] = useState('en-US');
   const [voiceLanguages, setVoiceLanguages] = useState<VoiceLanguage[]>(REQUIRED_VOICE_LANGUAGES);
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [showPlugins, setShowPlugins] = useState(false);
+  const [pluginCatalog, setPluginCatalog] = useState<PluginManifest[]>([]);
+  const [pluginsLoading, setPluginsLoading] = useState(false);
+  const [pluginsError, setPluginsError] = useState('');
+  const [enabledPluginIds, setEnabledPluginIds] = useState<string[]>(DEFAULT_PLUGIN_IDS);
   const [isListening, setIsListening] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceError, setVoiceError] = useState('');
@@ -161,6 +171,21 @@ export default function Home() {
       setVoiceError(`${explanation}${detail}`);
     }
   });
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([SecureStore.getItemAsync(VOICE_REPLIES_KEY), SecureStore.getItemAsync(ENABLED_PLUGINS_KEY)]).then(([voicePreference, pluginPreference]) => {
+      if (!active) return;
+      if (voicePreference === 'false') setVoiceRepliesEnabled(false);
+      if (pluginPreference) {
+        try {
+          const parsed: unknown = JSON.parse(pluginPreference);
+          if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) setEnabledPluginIds(parsed);
+        } catch { /* Keep safe built-in defaults when saved settings are invalid. */ }
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -339,13 +364,52 @@ export default function Home() {
     }
   }
 
+  function stopSpeaking() {
+    void Speech.stop();
+    setIsSpeaking(false);
+  }
+
+  function toggleVoiceReplies() {
+    const next = !voiceRepliesEnabled;
+    setVoiceRepliesEnabled(next);
+    void SecureStore.setItemAsync(VOICE_REPLIES_KEY, String(next)).catch(() => {});
+    if (!next) stopSpeaking();
+  }
+
+  async function openPluginManager() {
+    setShowPlugins(true);
+    setPluginsError('');
+    setPluginsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/plugins`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not load plugins.');
+      setPluginCatalog(Array.isArray(data.plugins) ? data.plugins : []);
+    } catch (err) {
+      setPluginsError(err instanceof Error ? err.message : 'Could not load plugins.');
+    } finally { setPluginsLoading(false); }
+  }
+
+  function togglePlugin(pluginId: string) {
+    const plugin = pluginCatalog.find((item) => item.id === pluginId);
+    if (!plugin?.available) return;
+    const next = enabledPluginIds.includes(pluginId)
+      ? enabledPluginIds.filter((id) => id !== pluginId)
+      : [...enabledPluginIds, pluginId];
+    setEnabledPluginIds(next);
+    void SecureStore.setItemAsync(ENABLED_PLUGINS_KEY, JSON.stringify(next)).catch(() => {});
+  }
+
   function speakReply(reply: string) {
     if (!voiceRepliesEnabled || !reply?.trim()) return;
     void Speech.stop();
+    setIsSpeaking(true);
     Speech.speak(reply, {
       language: voiceLanguage,
       rate: 0.95,
-      onError: () => setVoiceError('A voice for this language may not be installed. Check your phone text-to-speech language settings.'),
+      onDone: () => setIsSpeaking(false),
+      onStopped: () => setIsSpeaking(false),
+      onError: () => { setIsSpeaking(false); setVoiceError('A voice for this language may not be installed. Check your phone text-to-speech language settings.'); },
     });
   }
 
@@ -363,20 +427,25 @@ export default function Home() {
     setMessages(nextMessages); setText(''); setAttachment(null); setError(''); setVoiceError(''); setBusy(true);
     setBusyLabel(chatMode === 'online' ? 'Connecting to NepGPT…' : 'NepGPT is thinking…');
     try {
+      let recognizedPhotoText = '';
+      if (attachment) {
+        setBusyLabel('Reading text from photo…');
+        try { recognizedPhotoText = (await withDeadline(recognizePhotoOffline(attachment.uri), 15_000, 'Photo text recognition timed out.')).slice(0, 5000); }
+        catch { recognizedPhotoText = ''; }
+      }
       if (chatMode === 'online') setBusyLabel('Connecting to NepGPT…');
       if (attachment && chatMode === 'offline') {
         let offlineReply = '';
+        const photoPrompt = [value || 'Please inspect this photo and solve or explain the task shown.', recognizedPhotoText ? `Text extracted from the photo:\n${recognizedPhotoText}` : ''].filter(Boolean).join('\n\n');
         if (offlineVisionReady) {
           try {
-            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, value);
+            offlineReply = await answerPhotoWithOfflineVision(attachment.uri, photoPrompt);
           } catch (visionError) {
-            const recognizedText = await recognizePhotoOffline(attachment.uri);
-            const basicAnswer = solveOfflinePhotoQuestion(recognizedText);
+            const basicAnswer = solveOfflinePhotoQuestion(recognizedPhotoText);
             offlineReply = `${basicAnswer}\n\nAdvanced offline vision could not run on this phone: ${visionError instanceof Error ? visionError.message : 'unknown model error'}`;
           }
         } else {
-          const recognizedText = await recognizePhotoOffline(attachment.uri);
-          offlineReply = `${solveOfflinePhotoQuestion(recognizedText)}\n\nFor complex photo questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. This basic OCR/math fallback stays on your phone.`;
+          offlineReply = `${solveOfflinePhotoQuestion(recognizedPhotoText)}\n\nFor complex photo questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) while online. This basic OCR/math fallback stays on your phone.`;
         }
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
@@ -398,7 +467,7 @@ export default function Home() {
       let data: any;
       try {
         const result = await withDeadline((async () => {
-          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId });
+          const requestBody = JSON.stringify({ messages: nextMessages.map((message, index) => ({ role: message.role, content: index === nextMessages.length - 1 && attachment && recognizedPhotoText ? `${message.content}\n\nText extracted from the photo (OCR guidance):\n${recognizedPhotoText}` : message.content, ...(index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl } : {}) })), stream: true, conversationId, pluginIds: enabledPluginIds });
           const makeChatRequest = (bearer: string) => expoFetch(`${API_URL}/api/chat`, {
             method: 'POST',
             headers: {
@@ -492,6 +561,7 @@ export default function Home() {
         <View style={{ paddingVertical: 9 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <Pressable onPress={newChat} style={{ padding: 9, backgroundColor: '#282348', borderRadius: 9, marginRight: 7 }}><Text style={{ color: '#fff' }}>+ New chat</Text></Pressable>
+            <Pressable onPress={() => void openPluginManager()} style={{ padding: 9, backgroundColor: '#202b40', borderRadius: 9, marginRight: 7 }}><Text style={{ color: '#d7ceff' }}>Plugins · {enabledPluginIds.length}</Text></Pressable>
             {conversations.map(c => <Pressable key={c.id} onPress={()=>void openConversation(c.id)} style={{ padding: 9, backgroundColor: '#111a2b', borderRadius: 9, marginRight: 7, maxWidth: 180 }}><Text numberOfLines={1} style={{ color: '#c5cee0' }}>{c.title}</Text></Pressable>)}
           </ScrollView>
         </View>
@@ -547,8 +617,12 @@ export default function Home() {
           <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e', opacity: photoBusy ? 0.55 : 1 }}><Text style={{ color: '#d7ceff', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
           <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" accessibilityHint={isListening ? 'Tap to stop voice input' : 'Tap to start voice input'} hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#4b2639' : '#20213b', borderWidth: 1, borderColor: isListening ? '#a94e70' : '#51448e', opacity: voiceStarting ? 0.65 : 1 }}><Text style={{ color: isListening ? '#ff9bb0' : '#d7ceff', fontSize: 21 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
           <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityRole="button" accessibilityLabel="Choose voice language" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 16 }}>文A</Text></Pressable>
-          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityRole="button" accessibilityLabel="Toggle spoken replies" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 19 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
+          <Pressable onPress={toggleVoiceReplies} accessibilityRole="button" accessibilityLabel="Toggle spoken replies" accessibilityHint="Turn NepGPT spoken answers on or off" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: voiceRepliesEnabled ? '#244b43' : '#20213b', borderWidth: 1, borderColor: voiceRepliesEnabled ? '#54a98a' : '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 19 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
           <Text style={{ color: '#9aa6bb', fontSize: 11 }}>{voiceLanguage}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 4 }}>
+          <Text style={{ color: voiceRepliesEnabled ? '#8fd7b9' : '#9aa6bb', fontSize: 11 }}>Voice replies {voiceRepliesEnabled ? 'ON' : 'OFF'}</Text>
+          {isSpeaking && <Pressable onPress={stopSpeaking} accessibilityRole="button" accessibilityLabel="Stop speaking" style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: '#4b2639' }}><Text style={{ color: '#ffb2c2', fontSize: 11, fontWeight: '700' }}>■ Stop speaking</Text></Pressable>}
         </View>
         {voiceStarting && <Text style={{ color: '#b9adff', fontSize: 11, textAlign: 'center', marginTop: 4 }}>Starting microphone…</Text>}
         {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
@@ -569,6 +643,32 @@ export default function Home() {
             <Pressable onPress={() => void pickPhoto('camera')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#282348', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Take a photo</Text></Pressable>
             <Pressable onPress={() => void pickPhoto('library')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#202b40', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Choose from gallery</Text></Pressable>
             <Pressable onPress={() => setShowAttachmentMenu(false)} accessibilityRole="button" style={{ padding: 13, alignItems: 'center' }}><Text style={{ color: '#b9adff', fontWeight: '700' }}>Cancel</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={showPlugins} transparent animationType="slide" onRequestClose={() => setShowPlugins(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.62)' }}>
+          <View style={{ maxHeight: '82%', backgroundColor: '#121a2b', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, borderWidth: 1, borderColor: '#34415a' }}>
+            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>Plugins & connectors</Text>
+            <Text style={{ color: '#9ba7bb', fontSize: 12, marginTop: 6, marginBottom: 14 }}>Enable tools for NepGPT. New connectors can be added through the plugin registry.</Text>
+            {pluginsLoading && <ActivityIndicator color="#a99aff" />}
+            {!!pluginsError && <Text style={{ color: '#ff9b9b', marginBottom: 10 }}>{pluginsError}</Text>}
+            <ScrollView>
+              {pluginCatalog.map((plugin) => {
+                const enabled = enabledPluginIds.includes(plugin.id);
+                return <View key={plugin.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, marginBottom: 8, borderRadius: 12, backgroundColor: '#1a263a', borderWidth: 1, borderColor: enabled ? '#51448e' : '#2b3850' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>{plugin.name}</Text>
+                    <Text style={{ color: '#9ba7bb', fontSize: 11, marginTop: 3 }}>{plugin.description}</Text>
+                    <Text style={{ color: plugin.available ? '#8fd7b9' : '#d6b77a', fontSize: 10, marginTop: 4 }}>{plugin.available ? plugin.category : 'Coming soon'}</Text>
+                  </View>
+                  <Pressable disabled={!plugin.available} onPress={() => togglePlugin(plugin.id)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9, backgroundColor: !plugin.available ? '#30384a' : enabled ? '#245545' : '#51448e', opacity: plugin.available ? 1 : 0.65 }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{!plugin.available ? 'Soon' : enabled ? 'Enabled' : 'Enable'}</Text>
+                  </Pressable>
+                </View>;
+              })}
+            </ScrollView>
+            <Pressable onPress={() => setShowPlugins(false)} style={{ padding: 14, marginTop: 8, borderRadius: 12, backgroundColor: '#282348', alignItems: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>Done</Text></Pressable>
           </View>
         </View>
       </Modal>

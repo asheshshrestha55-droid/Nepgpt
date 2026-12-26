@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { getAccountContext, consumeDailyMessage, saveChatTurn } from '../../../lib/account';
 import { createOpenAI } from '@ai-sdk/openai';
 import { streamText, type CoreMessage } from 'ai';
+import { createEnabledPluginTools, DEFAULT_PLUGIN_IDS } from '../../../lib/plugins/registry';
 import { decodeImageDataUrl } from '../../../lib/image-input.mjs';
 import { formatKnowledgeContext } from '../../../lib/knowledge';
 import { searchStoredKnowledge } from '../../../lib/db';
@@ -55,6 +56,18 @@ Be conversational and structured. Prefer direct answers, useful examples, and co
 const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
 const MODEL_TIMEOUT_MS = 50_000;
 const MAX_REQUEST_BYTES = 5 * 1024 * 1024;
+
+function safeProviderErrorMessage(error: unknown, hasImage: boolean): string {
+  const candidate = error && typeof error === 'object' ? error as { status?: unknown; statusCode?: unknown; message?: unknown } : {};
+  const status = Number(candidate.status ?? candidate.statusCode ?? 0);
+  const message = typeof candidate.message === 'string' ? candidate.message.toLowerCase() : error instanceof Error ? error.message.toLowerCase() : '';
+  if (status === 429 || /rate limit|too many requests/.test(message)) return 'NepGPT AI is temporarily busy because the provider usage limit was reached. Please wait and try again.';
+  if (status === 413 || /payload too large|image.*too large|request entity too large/.test(message)) return 'This photo is too large to process. Please crop it or choose a smaller JPG, PNG, or WebP image.';
+  if (status === 400 && hasImage) return 'NepGPT could not process this photo. Try a clear JPG, PNG, or WebP image with the full question visible.';
+  if (status === 401 || status === 403) return 'NepGPT could not access its AI service. The service configuration or model permission needs attention.';
+  if (status >= 500 || /timeout|timed out|aborted/.test(message)) return hasImage ? 'The photo-solving service timed out. Try a smaller, clearer photo or try again later.' : 'The AI service took too long to respond. Please try again in a moment.';
+  return hasImage ? 'NepGPT could not read this photo. Try cropping the question, improving the lighting, or using Offline mode for on-device OCR.' : 'Unable to process this request. Please try again.';
+}
 
 async function readRequestBodyLimited(request: Request): Promise<string | null> {
   if (!request.body) return '';
@@ -125,6 +138,7 @@ async function buildKnowledgeContext(query: string): Promise<string> {
 
 export async function POST(request: NextRequest) {
   const requestStartedAt = Date.now();
+  let requestHasImage = false;
   console.info('[chat] request received', { method: request.method });
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (contentLength > MAX_REQUEST_BYTES) {
@@ -151,7 +165,7 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return Response.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
     }
-    const payload = body as { messages?: unknown; stream?: unknown; conversationId?: unknown };
+    const payload = body as { messages?: unknown; stream?: unknown; conversationId?: unknown; pluginIds?: unknown };
     const messages = Array.isArray(payload.messages) ? payload.messages : [];
     if (!messages.length || messages.length > 40) return Response.json({ error: 'Send between 1 and 40 messages.' }, { status: 400 });
     const safeMessages = messages
@@ -178,6 +192,7 @@ export async function POST(request: NextRequest) {
     if (!lastUserMessage) return Response.json({ error: 'A user message is required.' }, { status: 400 });
     const imageData = 'imageData' in lastUserMessage ? lastUserMessage.imageData : undefined;
     const decodedImage = imageData ? decodeImageDataUrl(imageData) : null;
+    requestHasImage = Boolean(decodedImage);
     if (imageData && !decodedImage) {
       return Response.json({ error: 'That image is invalid or too large. Please choose a JPG, PNG, or WebP image under 3 MB.' }, { status: 400 });
     }
@@ -192,7 +207,14 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });
     }
     const knowledgeContext = await buildKnowledgeContext(lastUserMessage.content || 'image task');
-    const system = [SYSTEM_PROMPT, EVIDENCE_GROUNDED_ANSWER_POLICY, knowledgeContext].filter(Boolean).join('\n\n');
+    const requestedPluginIds = Array.isArray(payload.pluginIds)
+      ? payload.pluginIds.filter((id): id is string => typeof id === 'string').slice(0, 12)
+      : [...DEFAULT_PLUGIN_IDS];
+    const enabledPluginTools = createEnabledPluginTools(requestedPluginIds);
+    const pluginInstructions = Object.keys(enabledPluginTools).length
+      ? 'AVAILABLE PLUGINS: Use the calculator tool for arithmetic that should be checked, and the knowledge-search tool when approved stored reference material is relevant. Use tools only for their stated purpose. Never claim a connector is available unless its tool is provided.'
+      : '';
+    const system = [SYSTEM_PROMPT, EVIDENCE_GROUNDED_ANSWER_POLICY, pluginInstructions, knowledgeContext].filter(Boolean).join('\n\n');
     const modelMessages: CoreMessage[] = safeMessages.map((message) => {
       if (message === lastUserMessage && decodedImage) {
         return {
@@ -226,6 +248,7 @@ export async function POST(request: NextRequest) {
       system,
       messages: modelMessages,
       maxTokens: 2048,
+      ...(Object.keys(enabledPluginTools).length ? { tools: enabledPluginTools, maxSteps: 3 } : {}),
       abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
       onFinish: async ({ text }) => {
         try {
@@ -248,7 +271,10 @@ export async function POST(request: NextRequest) {
       });
       return Response.json({ message, conversationId });
     }
-    return result.toDataStreamResponse({ headers: { 'X-NepGPT-Conversation-Id': conversationId } });
+    return result.toDataStreamResponse({
+      headers: { 'X-NepGPT-Conversation-Id': conversationId },
+      getErrorMessage: (error) => safeProviderErrorMessage(error, requestHasImage),
+    });
   } catch (error) {
     console.error('[chat] request failed', {
       errorType: error instanceof Error ? error.name : 'unknown',
@@ -256,11 +282,11 @@ export async function POST(request: NextRequest) {
     const message = error instanceof Error ? error.message : '';
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       return Response.json(
-        { error: 'The AI provider took too long to respond. Please try again in a moment.' },
+        { error: safeProviderErrorMessage(error, requestHasImage) },
         { status: 504 },
       );
     }
-    if (/rate limit|too many requests|429/i.test(message)) return Response.json({ error: 'NepGPT is temporarily busy because the free AI usage limit was reached. Please try again later.' }, { status: 429 });
-    return Response.json({ error: 'Unable to process this request. Please try again.' }, { status: 500 });
+    if (/rate limit|too many requests|429/i.test(message)) return Response.json({ error: safeProviderErrorMessage(error, requestHasImage) }, { status: 429 });
+    return Response.json({ error: safeProviderErrorMessage(error, requestHasImage) }, { status: 500 });
   }
 }
