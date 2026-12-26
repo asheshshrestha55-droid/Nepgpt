@@ -214,39 +214,58 @@ function terms(value: string): string[] {
 
 export function searchKnowledge(query: string, limit = 4): KnowledgeDocument[] {
   const normalized = query.normalize('NFKC').toLocaleLowerCase().trim();
-  const queryTerms = [...new Set(terms(normalized))];
-  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 4;
+  const stopWords = new Set(['a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'how', 'in', 'is', 'it', 'of', 'on', 'or', 'the', 'to', 'what', 'when', 'where', 'which', 'with']);
+  const queryTerms = [...new Set(terms(normalized).filter((term) => !stopWords.has(term)))];
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.min(20, Math.floor(limit))) : 4;
   if (!queryTerms.length || safeLimit === 0) return [];
 
-  return DOCUMENTS.map((doc) => {
-    const titleTerms = new Set(terms(doc.title));
-    const categoryTerms = new Set(terms(doc.category));
-    const keywordTerms = new Set(doc.keywords.flatMap(terms));
-    const contentTerms = new Set(terms(doc.content));
-    const normalizedKeywords = doc.keywords.map((word) => word.normalize('NFKC').toLocaleLowerCase());
+  // Lightweight BM25-inspired ranking: rare query terms carry more information,
+  // title/keyword matches outweigh incidental body matches, and query coverage
+  // rewards documents that answer the whole question rather than one stray word.
+  const tokenized = DOCUMENTS.map((doc) => ({
+    doc,
+    title: new Set(terms(doc.title)),
+    category: new Set(terms(doc.category)),
+    keywords: new Set(doc.keywords.flatMap(terms)),
+    content: terms(doc.content),
+    keywordPhrases: doc.keywords.map((word) => word.normalize('NFKC').toLocaleLowerCase()),
+  }));
+  const documentFrequency = new Map<string, number>();
+  for (const item of tokenized) {
+    const allTerms = new Set([...item.title, ...item.category, ...item.keywords, ...item.content]);
+    for (const term of allTerms) documentFrequency.set(term, (documentFrequency.get(term) ?? 0) + 1);
+  }
+
+  return tokenized.map((item) => {
     let score = 0;
-
+    let matchedTerms = 0;
     for (const term of queryTerms) {
-      if (titleTerms.has(term)) score += 5;
-      if (categoryTerms.has(term)) score += 3;
-      if (keywordTerms.has(term)) score += 4;
-      if (contentTerms.has(term)) score += 1;
+      const frequency = documentFrequency.get(term) ?? 0;
+      const inverseFrequency = Math.log(1 + (DOCUMENTS.length - frequency + 0.5) / (frequency + 0.5));
+      const inTitle = item.title.has(term);
+      const inCategory = item.category.has(term);
+      const inKeyword = item.keywords.has(term);
+      const contentFrequency = item.content.filter((candidate) => candidate === term).length;
+      if (inTitle || inCategory || inKeyword || contentFrequency > 0) matchedTerms += 1;
+      if (inTitle) score += inverseFrequency * 3.2;
+      if (inKeyword) score += inverseFrequency * 2.6;
+      if (inCategory) score += inverseFrequency * 1.2;
+      if (contentFrequency > 0) score += inverseFrequency * (0.35 + Math.min(contentFrequency, 3) * 0.08);
     }
 
-    // Give a modest boost to a complete multi-word title or keyword phrase.
-    if (normalized.includes(doc.title.normalize('NFKC').toLocaleLowerCase())) score += 8;
-    for (const keyword of normalizedKeywords) {
-      if (keyword.includes(' ') && normalized.includes(keyword)) score += 6;
+    const coverage = matchedTerms / queryTerms.length;
+    score *= 1 + coverage * 0.45;
+    if (item.doc.title && normalized.includes(item.doc.title.normalize('NFKC').toLocaleLowerCase())) score += 4;
+    for (const phrase of item.keywordPhrases) {
+      if (phrase.length > 2 && normalized.includes(phrase)) score += 2.5;
     }
-
-    return { doc, score };
+    return { doc: item.doc, score, coverage };
   })
     .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || b.coverage - a.coverage || a.doc.id.localeCompare(b.doc.id))
     .slice(0, safeLimit)
     .map((item) => item.doc);
 }
-
 export function getKnowledgeCatalog() {
   return {
     languages: NEPGPT_LANGUAGES,
