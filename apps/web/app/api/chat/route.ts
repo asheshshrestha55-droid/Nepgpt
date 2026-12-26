@@ -53,7 +53,9 @@ When a user attaches an image, inspect it carefully. Read visible text, identify
 STYLE
 Be conversational and structured. Prefer direct answers, useful examples, and concise headings when they improve clarity. `;
 
-const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
+// Optional retrieval should never delay the first streamed answer for long.
+// Quick database hits still enrich responses; slow lookups are skipped gracefully.
+const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 1_200;
 const MODEL_TIMEOUT_MS = 50_000;
 const MAX_REQUEST_BYTES = 5 * 1024 * 1024;
 
