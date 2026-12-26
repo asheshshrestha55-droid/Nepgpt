@@ -38,3 +38,15 @@ assert.ok(app.includes('item.imageUri'), 'selected photo should remain visible i
 assert.ok(app.includes('setAttachment(null)'), 'users must be able to remove or clear the selected photo');
 
 console.log('PASS online/offline selection, online photo vision, offline text/photo inference, OCR fallback, and compact chat controls');
+
+assert.ok(app.includes("if (attachment && chatMode === 'offline')"), 'offline photo requests must use local image processing');
+assert.ok(app.includes("if (offlineVisionReady)"), 'offline vision readiness must be checked before inference');
+assert.ok(app.includes("Advanced offline vision could not run on this phone:"), 'offline vision failures must explain the reason and preserve OCR fallback');
+assert.ok(app.includes("For complex photo questions, download the advanced offline model"), 'basic OCR fallback must explain how to enable full offline image understanding');
+assert.ok(app.includes("index === nextMessages.length - 1 && attachment ? { imageData: attachment.dataUrl }"), 'only the current photo should be attached to the current online request');
+assert.ok(app.includes("content: value || 'Please inspect this photo and solve or explain the task shown.'"), 'photo-only messages must have a useful default prompt');
+assert.ok(app.includes("setError('')"), 'new image requests must clear stale errors');
+assert.ok(vision.includes('support.vision'), 'the runtime must verify that native multimodal vision is actually available');
+assert.ok(vision.includes('await context.release()'), 'failed local vision initialization must release native model memory');
+assert.ok(vision.includes('lateContext.release()'), 'late model initialization must be released after a timeout');
+assert.ok(vision.includes('image_url'), 'the local multimodal request must include the actual image, not OCR text alone');
