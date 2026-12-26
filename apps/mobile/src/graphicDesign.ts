@@ -43,3 +43,10 @@ export function enhanceGraphicPrompt(prompt: string): string {
     '### ' + NEGATIVE_PROMPT,
   ].join(' ');
 }
+
+export function isGraphicGenerationPrompt(prompt: string): boolean {
+  const value = prompt.trim();
+  if (!value) return false;
+  return /\\b(generate|create|make|draw|design|illustrate|produce|render)\\b.{0,70}\\b(logo|graphic|poster|flyer|banner|thumbnail|infographic|icon|illustration|wallpaper|sticker|cover art|social media post|business card)\\b/i.test(value)
+    || /\\b(logo|poster|flyer|banner|thumbnail|infographic|app icon|illustration|wallpaper|sticker|cover art)\\b.{0,50}\\b(for|of|with|showing)\\b/i.test(value);
+}
