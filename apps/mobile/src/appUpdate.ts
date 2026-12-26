@@ -22,7 +22,7 @@ export async function fetchLatestAppRelease(installedBuild: number, request: typ
     if (!response.ok) throw new Error(`Update check failed (HTTP ${response.status}).`);
     const release = await response.json() as GitHubRelease;
     const tag = typeof release.tag_name === 'string' ? release.tag_name : '';
-    const match = tag.match(/^nepgpt-android-(\\d+)$/);
+    const match = tag.match(/^nepgpt-android-(\d+)$/);
     if (!match) return null;
     const build = Number(match[1]);
     const apk = release.assets?.find((asset) => asset.name === 'app-release.apk');
