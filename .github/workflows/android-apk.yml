@@ -58,6 +58,7 @@ jobs:
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_API_URL: https://nepgpt.onrender.com
+          EXPO_PUBLIC_APP_BUILD: ${{ github.run_number }}
         run: npx expo prebuild --platform android --non-interactive
 
       - name: Inspect generated Expo Android autolinking
@@ -75,6 +76,7 @@ jobs:
         working-directory: apps/mobile/android
         env:
           EXPO_PUBLIC_API_URL: https://nepgpt.onrender.com
+          EXPO_PUBLIC_APP_BUILD: ${{ github.run_number }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
