@@ -378,7 +378,9 @@ export default function Home() {
   async function exportText(content: string) {
     try {
       setError('');
-      await shareGeneratedText(content);
+      const firstLine = content.split(String.fromCharCode(10))[0] || '';
+      const isCsv = firstLine.split(',').length >= 3 && !firstLine.includes('```');
+      await shareGeneratedText(content, isCsv ? 'nepgpt-spreadsheet.csv' : 'nepgpt-document.txt', isCsv ? 'text/csv' : 'text/plain');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not export this content.');
     }
