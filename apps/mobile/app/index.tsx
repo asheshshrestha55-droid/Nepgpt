@@ -332,11 +332,11 @@ export default function Home() {
 
   function startCreateAction(kind: 'document' | 'code' | 'presentation' | 'spreadsheet' | 'diagram') {
     const prompts = {
-      document: 'Create a polished, well-structured document about: ',
-      code: 'Generate complete, readable and secure code for: Include setup instructions and tests.',
-      presentation: 'Create a presentation on: Provide a title and slide-by-slide content, with speaker notes and visual suggestions.',
-      spreadsheet: 'Create a spreadsheet for: Return valid CSV only, with a header row and no Markdown fences.',
-      diagram: 'Create a clear Mermaid diagram for: Return only valid Mermaid code in a fenced code block.',
+      document: 'Create a complete, polished document about the following topic. Use a clear title, headings, introduction, detailed sections, examples where useful, and a conclusion. Return clean Markdown that can be exported to PDF or Markdown: ',
+      code: 'Write complete, runnable, secure code for the following task. State the language, include all required code in correctly labelled fenced code blocks, explain setup and execution, and include tests plus edge cases. Do not omit required functions: ',
+      presentation: 'Create a presentation about the following topic. Return a title, then clearly separated slides using headings such as ## Slide 1 — Title. Each slide must have concise bullets, suggested visual, and speaker notes. Structure it so it can be exported as a PDF handout: ',
+      spreadsheet: 'Create a spreadsheet for the following task. Return ONLY valid CSV, with one header row, consistent columns, properly quoted fields, and no Markdown fences or explanatory text: ',
+      diagram: 'Create a valid Mermaid diagram for the following task. Return ONLY a Mermaid fenced code block with a supported diagram type and syntactically valid Mermaid source. Do not return an SVG sketch or prose: ',
     };
     setShowCreateMenu(false);
     setChatMode('online');
@@ -387,9 +387,23 @@ export default function Home() {
   async function exportText(content: string) {
     try {
       setError('');
-      const firstLine = content.split(String.fromCharCode(10))[0] || '';
-      const isCsv = firstLine.split(',').length >= 2 && !firstLine.includes('```');
-      await shareGeneratedText(content, isCsv ? 'nepgpt-spreadsheet.csv' : 'nepgpt-document.txt', isCsv ? 'text/csv' : 'text/plain');
+      const trimmed = content.trim();
+      const firstLine = trimmed.split(String.fromCharCode(10))[0] || '';
+      const csvLines = trimmed.split(String.fromCharCode(10)).filter(Boolean);
+      const isCsv = csvLines.length > 1 && firstLine.split(',').length >= 2 && !trimmed.includes('```') && !trimmed.startsWith('#');
+      const mermaidMatch = trimmed.match(/```mermaid\\s*([\\s\\S]*?)```/i);
+      const codeMatch = trimmed.match(/```(javascript|typescript|python|java|kotlin|swift|html|css|sql|bash|json|xml|yaml|rust|go|c|cpp)\\s*([\\s\\S]*?)```/i);
+      if (isCsv) {
+        await shareGeneratedText(trimmed, 'nepgpt-spreadsheet.csv', 'text/csv');
+      } else if (mermaidMatch) {
+        await shareGeneratedText(mermaidMatch[1].trim(), 'nepgpt-diagram.mmd', 'text/plain');
+      } else if (codeMatch) {
+        const extension: Record<string, string> = { javascript: 'js', typescript: 'ts', python: 'py', java: 'java', kotlin: 'kt', swift: 'swift', html: 'html', css: 'css', sql: 'sql', bash: 'sh', json: 'json', xml: 'xml', yaml: 'yml', rust: 'rs', go: 'go', c: 'c', cpp: 'cpp' };
+        const language = codeMatch[1].toLowerCase();
+        await shareGeneratedText(codeMatch[2].trim(), 'nepgpt-code.' + extension[language], 'text/plain');
+      } else {
+        await shareGeneratedText(trimmed, 'nepgpt-document.md', 'text/markdown');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not export this content.');
     }
