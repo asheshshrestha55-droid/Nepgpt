@@ -6,9 +6,9 @@ const source = readFileSync(new URL('../src/generation.ts', import.meta.url), 'u
 
 test('image generation uses the anonymous community API without embedding a private provider key', () => {
   assert.match(source, /ANONYMOUS_API_KEY = '0000000000'/);
-  assert.match(source, /https:\\/\\/aihorde\\.net\\/api\\/v2/);
-  assert.match(source, /generate\\/async/);
-  assert.match(source, /generate\\/status/);
+  assert.ok(source.includes('https://aihorde.net/api/v2'));
+  assert.ok(source.includes('generate/async'));
+  assert.ok(source.includes('generate/status'));
   assert.match(source, /censor_nsfw: true/);
   assert.match(source, /5 \\* 60_000/);
 });
