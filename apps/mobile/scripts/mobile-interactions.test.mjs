@@ -80,3 +80,19 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /X-NepGPT-Conversation-Id/);
   });
 });
+
+
+  it('formats generated document, code, presentation, spreadsheet and diagram requests explicitly', () => {
+    assert.match(source, /Return clean Markdown/);
+    assert.match(source, /correctly labelled fenced code blocks/);
+    assert.match(source, /speaker notes/);
+    assert.match(source, /Return ONLY valid CSV/);
+    assert.match(source, /valid Mermaid diagram/);
+  });
+
+  it('exports generated CSV, Mermaid and common code languages with useful file extensions', () => {
+    assert.match(source, /nepgpt-spreadsheet\\.csv/);
+    assert.match(source, /nepgpt-diagram\\.mmd/);
+    assert.match(source, /nepgpt-code\\./);
+    assert.match(source, /nepgpt-document\\.md/);
+  });
