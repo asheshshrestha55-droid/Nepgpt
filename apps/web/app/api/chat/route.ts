@@ -9,6 +9,7 @@ import { searchStoredKnowledge } from '../../../lib/db';
 import { formatStoredKnowledgeContext } from '../../../lib/knowledge-context.mjs';
 import { consumeChatRateLimit } from '../../../lib/chat-rate-limit';
 import { EVIDENCE_GROUNDED_ANSWER_POLICY } from '../../../lib/answer-policy.mjs';
+import { REASONING_QUALITY_POLICY } from '../../../lib/reasoning-policy.mjs';
 
 export const runtime = 'nodejs';
 const MODEL_ID = 'openai/gpt-oss-20b';
@@ -52,7 +53,9 @@ When a user attaches an image, inspect it carefully. Read visible text, identify
 STYLE
 Be conversational and structured. Prefer direct answers, useful examples, and concise headings when they improve clarity. `;
 
-const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 5_000;
+// Optional retrieval should never delay the first streamed answer for long.
+// Quick database hits still enrich responses; slow lookups are skipped gracefully.
+const KNOWLEDGE_LOOKUP_TIMEOUT_MS = 1_200;
 const MODEL_TIMEOUT_MS = 50_000;
 const MAX_REQUEST_BYTES = 5 * 1024 * 1024;
 
@@ -192,7 +195,7 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'NepGPT AI is not configured. Add GROQ_API_KEY to the web service environment.' }, { status: 503 });
     }
     const knowledgeContext = await buildKnowledgeContext(lastUserMessage.content || 'image task');
-    const system = [SYSTEM_PROMPT, EVIDENCE_GROUNDED_ANSWER_POLICY, knowledgeContext].filter(Boolean).join('\n\n');
+    const system = [SYSTEM_PROMPT, REASONING_QUALITY_POLICY, EVIDENCE_GROUNDED_ANSWER_POLICY, knowledgeContext].filter(Boolean).join('\n\n');
     const modelMessages: CoreMessage[] = safeMessages.map((message) => {
       if (message === lastUserMessage && decodedImage) {
         return {
