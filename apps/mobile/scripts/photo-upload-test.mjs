@@ -17,12 +17,12 @@ assert.ok(app.includes('answerPhotoWithOfflineVision(attachment.uri, value)'), '
 assert.ok(app.includes('downloadOfflineVisionModel'), 'users must be able to install the optional offline vision model');
 assert.ok(app.includes('offlineVisionReady'), 'offline model readiness must control local vision inference');
 assert.ok(app.includes("useState<'online' | 'offline'>('online')"), 'users must get an explicit online/offline mode choice with online as the default');
-assert.ok(app.includes("setChatMode('online')") && app.includes("setChatMode('offline')"), 'both modes must be selectable');
+assert.ok(app.includes("setChatMode(chatMode === 'online' ? 'offline' : 'online')"), 'the header mode selector must switch between online and offline');
 assert.ok(app.includes('answerTextWithOfflineVision(value)'), 'offline mode must support text prompts locally');
 assert.ok(app.includes('attachment.dataUrl'), 'online mode must send the photo to cloud vision');
 assert.ok(app.includes('showVoiceLanguages'), 'voice language choices should be tucked into a compact control');
 assert.ok(app.includes('accessibilityLabel="Add photo"') && app.includes('accessibilityLabel="Voice input"'), 'compact action icons must be accessible');
-assert.ok(app.includes("chatMode === 'online' ? 'Cloud AI' : 'On this device'"), 'the selected mode must be clearly identified');
+assert.ok(app.includes("chatMode === 'online' ? 'Online ▾' : 'Offline ▾'"), 'the selected mode must be clearly identified in the header');
 const vision = await readFile(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
 assert.ok(vision.includes("from 'llama.rn'"), 'on-device llama.cpp runtime must be used');
 assert.ok(vision.includes('Qwen3VL-2B-Instruct-Q4_K_M.gguf'), 'a quantized Qwen vision model must be configured');
@@ -33,7 +33,7 @@ assert.ok(vision.includes('context.completion'), 'image questions must be answer
 assert.ok(!vision.includes('nepgpt.onrender.com'), 'local image inference must not call the backend');
 assert.ok(app.includes('imageData'), 'online photo mode must pass photo bytes to the vision API');
 assert.ok(config.expo.plugins.some((plugin) => Array.isArray(plugin) && plugin[0] === 'rn-mlkit-ocr' && plugin[1].ocrUseBundled === true), 'offline OCR models must be bundled');
-assert.ok(app.includes('Photo ready'), 'selected photo preview must be shown');
+assert.ok(app.includes('Photo attached'), 'selected photo preview must be shown');
 assert.ok(app.includes('item.imageUri'), 'selected photo should remain visible in the current conversation');
 assert.ok(app.includes('setAttachment(null)'), 'users must be able to remove or clear the selected photo');
 
