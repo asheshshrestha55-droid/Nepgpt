@@ -376,6 +376,25 @@ export default function Home() {
     }
   }
 
+  async function downloadOfflineSpeechPack() {
+    if (Platform.OS !== 'android') return;
+    try {
+      const result = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: voiceLanguage });
+      if (result.status === 'opened_dialog') {
+        setVoiceError(`Android opened the offline speech download dialog for ${voiceLanguage}. Complete the download while connected to the internet, then retry Offline voice.`);
+      } else if (result.status === 'download_success') {
+        setVoiceError(`The offline speech pack for ${voiceLanguage} is installed. You can now try Offline voice.`);
+      } else if (result.status === 'download_scheduled') {
+        setVoiceError(`The offline speech pack for ${voiceLanguage} is scheduled to download. Wait for it to finish, then retry.`);
+      } else {
+        setVoiceError(`Android could not confirm the offline speech pack status for ${voiceLanguage}. Check Android System Intelligence settings.`);
+      }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'The speech pack could not be downloaded.';
+      setVoiceError(`Could not download the offline speech pack for ${voiceLanguage}. ${detail}`);
+    }
+  }
+
   function setVoiceRepliesPreference(enabled: boolean) {
     setVoiceRepliesEnabled(enabled);
     if (!enabled) void Speech.stop();
@@ -607,6 +626,11 @@ export default function Home() {
         {busy && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 20, paddingVertical: 10 }}><ActivityIndicator color="#d4d4d8" /><Text style={{ color: '#a1a1aa', fontSize: 13 }}>{busyLabel}</Text></View>}
         {isListening && <Text style={{ color: '#d4d4d8', marginHorizontal: 18, marginBottom: 7 }}>● Listening… speak now, then tap Stop.</Text>}
         {!!voiceError && <Text style={{ color: '#fdba74', marginHorizontal: 18, marginBottom: 7, fontSize: 12 }}>{voiceError}</Text>}
+        {chatMode === 'offline' && Platform.OS === 'android' && /offline speech pack|language pack is not installed/i.test(voiceError) && (
+          <Pressable onPress={downloadOfflineSpeechPack} style={{ alignSelf: 'flex-start', marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: '#374151' }}>
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Download offline speech pack</Text>
+          </Pressable>
+        )}
         {!!error && <Text style={{ color: '#fca5a5', marginHorizontal: 18, marginBottom: 7, fontSize: 12 }}>{error}</Text>}
 
         {!!attachment && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, marginHorizontal: 13, marginBottom: 8, backgroundColor: '#303030', borderRadius: 15 }}>
