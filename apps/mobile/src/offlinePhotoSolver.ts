@@ -1,3 +1,12 @@
+function detectMathLanguage(question: string): 'ne' | 'hi' | 'ja' | 'en' {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(question)) return 'ja';
+  if (/[\p{Script=Devanagari}]/u.test(question)) {
+    if (/(नेपाली|नेपालको|नेपालमा|मात्रा|छु|छ|छन्|हुन्छ|गर्नु|कसरी|लाई|बाट|को|विधि|गणितको|पढाइ|अध्ययन)/u.test(question)) return 'ne';
+    if (/(हिंदी|हिन्दी|है|हैं|का|की|के|में|क्या|क्यों|और|पद्धति|करना|बताइए|बताओ)/u.test(question)) return 'hi';
+  }
+  return 'en';
+}
+
 function tokenize(expression: string): string[] | null {
   const compact = expression.replace(/\s+/g, '');
   const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^%])/g);
@@ -151,15 +160,53 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
     const solutions = answers.map(({ expression, answer }, index) =>
       `${index + 1}. ${expression} = ${answer}`
     ).join('\n');
-    return `Solved on your device — no AI credits used:\n\n${solutions}\n\nThis offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem, handwriting, or complex diagram.\n\nText read from the photo:\n${text}`;
+    const language = detectMathLanguage(text);
+    const heading = language === 'ne'
+      ? 'तपाईंको उपकरणमै हल गरियो — इन्टरनेट वा AI क्रेडिट आवश्यक छैन:'
+      : language === 'hi'
+        ? 'आपके डिवाइस पर हल किया गया — इंटरनेट या AI क्रेडिट की आवश्यकता नहीं:'
+        : language === 'ja'
+          ? '端末内で計算しました。インターネットやAIクレジットは不要です:'
+          : 'Solved on your device — no AI credits used:';
+    const explanation = language === 'ne'
+      ? 'यो अफलाइन समाधानले अंकगणित र सामान्य प्रतिशतका प्रश्न हल गर्छ। सबै शब्दसमस्या वा जटिल चित्र अझै बुझ्न सक्दैन।'
+      : language === 'hi'
+        ? 'यह ऑफलाइन समाधान अंकगणित और सामान्य प्रतिशत के प्रश्न हल करता है। यह अभी हर शब्द-समस्या या जटिल चित्र नहीं समझ सकता।'
+        : language === 'ja'
+          ? 'このオフライン機能は計算と一般的な百分率の問題に対応します。すべての文章題や複雑な図を理解できるわけではありません。'
+          : 'This offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem or complex diagram.';
+    const readTextLabel = language === 'ne'
+      ? 'तस्बिरबाट पढिएको पाठ:'
+      : language === 'hi'
+        ? 'तस्वीर से पढ़ा गया पाठ:'
+        : language === 'ja'
+          ? '写真から読み取ったテキスト:'
+          : 'Text read from the photo:';
+    return `${heading}\n\n${solutions}\n\n${explanation}\n\n${readTextLabel}\n${text}`;
   }
 
-  return `I read this photo on your device without using AI credits, but this offline version could not confidently solve the question yet. It supports arithmetic and common percentage questions; algebra, longer word problems, handwriting, and complex diagrams need further work.\n\nText read from the photo:\n${text}`;
+  const language = detectMathLanguage(text);
+  const message = language === 'ne'
+    ? 'मैले तस्बिरको पाठ उपकरणमै पढेँ, तर यो अफलाइन संस्करणले प्रश्न विश्वस्त रूपमा हल गर्न सकेन। कुनै AI क्रेडिट प्रयोग गरिएको छैन।'
+    : language === 'hi'
+      ? 'मैंने तस्वीर का पाठ डिवाइस पर पढ़ा, लेकिन यह ऑफलाइन संस्करण प्रश्न को भरोसे से हल नहीं कर सका। कोई AI क्रेडिट उपयोग नहीं हुआ।'
+      : language === 'ja'
+        ? '写真の文字を端末内で読み取りましたが、このオフライン版では問題を確実に解けませんでした。AIクレジットは使用していません。'
+        : 'I read this photo on your device, but this offline version could not confidently solve the question yet. No AI credits were used.';
+  return `${message}\n\nText read from the photo:\n${text}`;
 }
 
 export function solveOfflineTextQuestion(question: string): string | null {
   const answers = extractArithmeticAnswers(question);
   if (!answers.length) return null;
   const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
-  return `Solved locally — no internet, account session, model download, or AI credits needed:\n\n${solutions}`;
+  const language = detectMathLanguage(question);
+  const heading = language === 'ne'
+    ? 'स्थानीय रूपमा हल गरियो — इन्टरनेट, मोडेल डाउनलोड वा AI क्रेडिट आवश्यक छैन:'
+    : language === 'hi'
+      ? 'स्थानीय रूप से हल किया गया — इंटरनेट, मॉडल डाउनलोड या AI क्रेडिट की आवश्यकता नहीं:'
+      : language === 'ja'
+        ? '端末内で計算しました。インターネット、モデルのダウンロード、AIクレジットは不要です:'
+        : 'Solved locally — no internet, account session, model download, or AI credits needed:';
+  return `${heading}\n\n${solutions}`;
 }

@@ -163,8 +163,12 @@ export default function Home() {
         'too-many-requests': 'The speech service is receiving too many requests. Wait a moment and try again.',
       };
       const explanation = messages[event.error] || 'Voice input could not start. Please try again.';
+      const offlineExplanation = chatMode === 'offline'
+        && ['language-not-supported', 'service-not-allowed', 'network'].includes(event.error)
+        ? `Offline speech recognition for ${voiceLanguage} is unavailable or its language pack is not installed. Connect once to install the offline speech pack, then try again. You can still type offline.`
+        : explanation;
       const detail = typeof event.message === 'string' && event.message.trim() ? ` Details: ${event.message.trim()}` : ` (code: ${event.error})`;
-      setVoiceError(`${explanation}${detail}`);
+      setVoiceError(`${offlineExplanation}${detail}`);
     }
   });
 
@@ -329,14 +333,25 @@ export default function Home() {
   async function startListening() {
     if (isListening || voiceStarting) return;
     setVoiceError(''); setError(''); setVoiceStarting(true);
+    const requiresOfflineSpeech = chatMode === 'offline';
     try {
+      if (requiresOfflineSpeech && !ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+        setVoiceStarting(false);
+        setVoiceError('This phone does not support offline speech recognition. You can still type questions in Offline mode.');
+        return;
+      }
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
         setVoiceStarting(false);
-        setVoiceError('Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
+        setVoiceError(requiresOfflineSpeech
+          ? 'Offline speech recognition is not available on this phone. You can still type questions in Offline mode.'
+          : 'Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
         return;
       }
       await withDeadline(Promise.resolve(Speech.stop()), 5_000, 'Audio service did not stop. Please try again.');
-      const permission = await withDeadline(ExpoSpeechRecognitionModule.requestPermissionsAsync(), 15_000, 'Microphone permission request timed out. Check Android app permissions and try again.');
+      const permissionRequest = requiresOfflineSpeech
+        ? ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync()
+        : ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      const permission = await withDeadline(permissionRequest, 15_000, 'Microphone permission request timed out. Check Android app permissions and try again.');
       if (!permission.granted) {
         setVoiceStarting(false);
         setVoiceError('Microphone permission is required. Allow it in your phone settings to use voice input.');
@@ -345,14 +360,38 @@ export default function Home() {
       if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
       voiceStartTimer.current = setTimeout(() => {
         voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
-        setVoiceError('The microphone did not start. Check microphone permission and Google Speech Services, then try again.');
+        setVoiceError(requiresOfflineSpeech
+          ? `Offline speech recognition for ${voiceLanguage} did not start. Check that this language's offline speech pack is installed. You can still type offline.`
+          : 'The microphone did not start. Check microphone permission and Google Speech Services, then try again.');
         ExpoSpeechRecognitionModule.abort();
       }, 10_000);
-      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true });
+      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true, requiresOnDeviceRecognition: requiresOfflineSpeech });
     } catch (err) {
       if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
       voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
-      setVoiceError(err instanceof Error ? err.message : 'Could not access the microphone. Check app permissions and try again.');
+      const detail = err instanceof Error ? err.message : 'Could not access the microphone. Check app permissions and try again.';
+      setVoiceError(requiresOfflineSpeech && /not-allowed|language-not-supported|service-not-allowed|network/i.test(detail)
+        ? `Offline speech recognition for ${voiceLanguage} is unavailable or its language pack is not installed. Connect once to install the offline speech pack, then try again. You can still type offline.`
+        : detail);
+    }
+  }
+
+  async function downloadOfflineSpeechPack() {
+    if (Platform.OS !== 'android') return;
+    try {
+      const result = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: voiceLanguage });
+      if (result.status === 'opened_dialog') {
+        setVoiceError(`Android opened the offline speech download dialog for ${voiceLanguage}. Complete the download while connected to the internet, then retry Offline voice.`);
+      } else if (result.status === 'download_success') {
+        setVoiceError(`The offline speech pack for ${voiceLanguage} is installed. You can now try Offline voice.`);
+      } else if (result.status === 'download_scheduled') {
+        setVoiceError(`The offline speech pack for ${voiceLanguage} is scheduled to download. Wait for it to finish, then retry.`);
+      } else {
+        setVoiceError(`Android could not confirm the offline speech pack status for ${voiceLanguage}. Check Android System Intelligence settings.`);
+      }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'The speech pack could not be downloaded.';
+      setVoiceError(`Could not download the offline speech pack for ${voiceLanguage}. ${detail}`);
     }
   }
 
@@ -587,6 +626,11 @@ export default function Home() {
         {busy && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 20, paddingVertical: 10 }}><ActivityIndicator color="#d4d4d8" /><Text style={{ color: '#a1a1aa', fontSize: 13 }}>{busyLabel}</Text></View>}
         {isListening && <Text style={{ color: '#d4d4d8', marginHorizontal: 18, marginBottom: 7 }}>● Listening… speak now, then tap Stop.</Text>}
         {!!voiceError && <Text style={{ color: '#fdba74', marginHorizontal: 18, marginBottom: 7, fontSize: 12 }}>{voiceError}</Text>}
+        {chatMode === 'offline' && Platform.OS === 'android' && /offline speech pack|language pack is not installed/i.test(voiceError) && (
+          <Pressable onPress={downloadOfflineSpeechPack} style={{ alignSelf: 'flex-start', marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: '#374151' }}>
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Download offline speech pack</Text>
+          </Pressable>
+        )}
         {!!error && <Text style={{ color: '#fca5a5', marginHorizontal: 18, marginBottom: 7, fontSize: 12 }}>{error}</Text>}
 
         {!!attachment && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, marginHorizontal: 13, marginBottom: 8, backgroundColor: '#303030', borderRadius: 15 }}>

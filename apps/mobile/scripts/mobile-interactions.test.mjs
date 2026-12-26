@@ -40,9 +40,32 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /accessibilityLabel="Voice input"/);
   });
   it('bounds permission and microphone startup with visible recovery errors', () => {
-    assert.match(source, /requestPermissionsAsync\(\), 15_000/);
+    assert.match(source, /requestPermissionsAsync\(\)/);
+    assert.match(source, /requestMicrophonePermissionsAsync\(\)/);
+    assert.match(source, /withDeadline\(permissionRequest, 15_000/);
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
+  });
+  it('uses a bounded CPU thread count for the local model runtime', () => {
+    const offlineVision = readFileSync(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
+    assert.match(offlineVision, /n_threads: 4/);
+    assert.match(offlineVision, /n_ctx: 2048/);
+    assert.match(offlineVision, /n_batch: 128/);
+  });
+  it('forces on-device speech recognition in Offline mode and uses microphone-only permission', () => {
+    assert.match(source, /supportsOnDeviceRecognition\(\)/);
+    assert.match(source, /requestMicrophonePermissionsAsync\(\)/);
+    assert.match(source, /requiresOnDeviceRecognition: requiresOfflineSpeech/);
+    assert.match(source, /offline speech pack/i);
+    assert.match(source, /androidTriggerOfflineModelDownload\(\{ locale: voiceLanguage \}\)/);
+    assert.match(source, /Download offline speech pack/);
+    assert.match(source, /offlineExplanation/);
+    assert.match(source, /language pack is not installed/);
+  });
+  it('uses the local knowledge library before requiring the large model and grounds model prompts', () => {
+    assert.match(source, /answerOfflineKnowledgeQuestion\(value\)/);
+    const offlineVision = readFileSync(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
+    assert.match(offlineVision, /formatOfflineKnowledgeContext\(question\)/);
   });
   it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
