@@ -236,8 +236,8 @@ export default function Home() {
       const installedBuild = Number(Constants.nativeBuildVersion || 0);
       const update = await fetchLatestAppUpdate(installedBuild);
       if (update.available) {
-        const notes = update.releaseNotes.replace(/https?:\\/\\/\\S+/g, '').trim().slice(0, 420);
-        Alert.alert('NepGPT update available', 'Version ' + update.latestBuild + ' is ready. You have build ' + installedBuild + '.' + (notes ? '\\n\\nRelease notes: ' + notes : ''), [
+        const notes = update.releaseNotes.replace(/https?:\/\/\S+/g, '').trim().slice(0, 420);
+        Alert.alert('NepGPT update available', 'Version ' + update.latestBuild + ' is ready. You have build ' + installedBuild + '.' + (notes ? '\n\nRelease notes: ' + notes : ''), [
           { text: 'Later', style: 'cancel' },
           { text: 'Download APK', onPress: () => { void Linking.openURL(update.downloadUrl); } },
         ]);
