@@ -187,12 +187,12 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
 
   const language = detectMathLanguage(text);
   const message = language === 'ne'
-    ? 'मैले तस्बिरको पाठ उपकरणमै पढेँ, तर यो अफलाइन संस्करणले प्रश्न विश्वस्त रूपमा हल गर्न सकेन।'
+    ? 'मैले तस्बिरको पाठ उपकरणमै पढेँ, तर यो अफलाइन संस्करणले प्रश्न विश्वस्त रूपमा हल गर्न सकेन। कुनै AI क्रेडिट प्रयोग गरिएको छैन।'
     : language === 'hi'
-      ? 'मैंने तस्वीर का पाठ डिवाइस पर पढ़ा, लेकिन यह ऑफलाइन संस्करण प्रश्न को भरोसे से हल नहीं कर सका।'
+      ? 'मैंने तस्वीर का पाठ डिवाइस पर पढ़ा, लेकिन यह ऑफलाइन संस्करण प्रश्न को भरोसे से हल नहीं कर सका। कोई AI क्रेडिट उपयोग नहीं हुआ।'
       : language === 'ja'
-        ? '写真の文字を端末内で読み取りましたが、このオフライン版では問題を確実に解けませんでした。'
-        : 'I read this photo on your device, but this offline version could not confidently solve the question yet.';
+        ? '写真の文字を端末内で読み取りましたが、このオフライン版では問題を確実に解けませんでした。AIクレジットは使用していません。'
+        : 'I read this photo on your device, but this offline version could not confidently solve the question yet. No AI credits were used.';
   return `${message}\n\nText read from the photo:\n${text}`;
 }
 
