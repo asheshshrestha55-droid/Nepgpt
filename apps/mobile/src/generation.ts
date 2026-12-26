@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
+import { enhanceGraphicPrompt, getGraphicCanvas } from './graphicDesign';
 
 const HORDE_API = 'https://aihorde.net/api/v2';
 const ANONYMOUS_API_KEY = '0000000000';
@@ -34,8 +35,8 @@ export async function generateCommunityImage(
   onProgress: ImageGenerationProgress = () => {},
 ): Promise<string> {
   const cleanPrompt = prompt.trim();
-  if (cleanPrompt.length < 3) throw new Error('Describe the image in a little more detail.');
-  if (cleanPrompt.length > 1200) throw new Error('Image prompts must be 1,200 characters or fewer.');
+  const enhancedPrompt = enhanceGraphicPrompt(cleanPrompt);
+  const canvas = getGraphicCanvas(cleanPrompt);
 
   const headers = {
     'Content-Type': 'application/json',
@@ -52,8 +53,8 @@ export async function generateCommunityImage(
       headers,
       signal: submitController.signal,
       body: JSON.stringify({
-        prompt: cleanPrompt,
-        params: { width: 512, height: 512, steps: 20, cfg_scale: 7, n: 1 },
+        prompt: enhancedPrompt,
+        params: { width: canvas.width, height: canvas.height, steps: 25, cfg_scale: 7, n: 1 },
         nsfw: false,
         censor_nsfw: true,
       }),
