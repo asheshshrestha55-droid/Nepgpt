@@ -91,8 +91,8 @@ describe('Android chat interaction reliability contracts', () => {
   });
 
   it('exports generated CSV, Mermaid and common code languages with useful file extensions', () => {
-    assert.match(source, /nepgpt-spreadsheet\\.csv/);
-    assert.match(source, /nepgpt-diagram\\.mmd/);
-    assert.match(source, /nepgpt-code\\./);
-    assert.match(source, /nepgpt-document\\.md/);
+    assert.match(source, /nepgpt-spreadsheet\.csv/);
+    assert.match(source, /nepgpt-diagram\.mmd/);
+    assert.match(source, /nepgpt-code\./);
+    assert.match(source, /nepgpt-document\.md/);
   });
