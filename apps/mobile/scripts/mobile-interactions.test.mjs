@@ -96,3 +96,10 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /nepgpt-code\./);
     assert.match(source, /nepgpt-document\.md/);
   });
+
+
+  it('routes direct image and logo prompts into the image generator from chat', () => {
+    assert.match(source, /directImageIntent/);
+    assert.match(source, /chatMode === 'online' && !attachment && directImageIntent/);
+    assert.match(source, /await createImage\(value\)/);
+  });
