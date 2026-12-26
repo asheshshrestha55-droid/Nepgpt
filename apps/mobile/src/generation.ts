@@ -19,6 +19,13 @@ function imageDataUri(value: string): string {
   return 'data:' + mime + ';base64,' + value;
 }
 
+function createTimeoutSignal(timeoutMs: number): AbortSignal {
+  // Use AbortController for compatibility with older Android JavaScript runtimes.
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), timeoutMs);
+  return controller.signal;
+}
+
 async function readJson(response: Response): Promise<any> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -69,7 +76,7 @@ export async function generateCommunityImage(
     await new Promise(resolve => setTimeout(resolve, 4_000));
     const response = await fetch(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
       headers: { 'Client-Agent': CLIENT_AGENT },
-      signal: AbortSignal.timeout(20_000),
+      signal: createTimeoutSignal(20_000),
     });
     const status = await readJson(response);
     if (status.faulted) throw new Error('The community image worker could not complete this request. Please try again.');
@@ -80,7 +87,7 @@ export async function generateCommunityImage(
     if (status.done) {
       const completed = await readJson(await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
         headers: { 'Client-Agent': CLIENT_AGENT },
-        signal: AbortSignal.timeout(30_000),
+        signal: createTimeoutSignal(30_000),
       }));
       const generation = Array.isArray(completed.generations) ? completed.generations.find((item: any) => typeof item.img === 'string') : null;
       if (generation && generation.img) return imageDataUri(generation.img);
