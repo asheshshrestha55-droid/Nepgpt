@@ -161,7 +161,7 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
         : language === 'ja'
           ? '端末内で計算しました。インターネットやAIクレジットは不要です:'
           : 'Solved on your device — no AI credits used:';
-    return `${heading}\\n\\n${solutions}\\n\\nThis offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem, handwriting, or complex diagram.\\n\\nText read from the photo:\\n${text}`;
+    return `${heading}\n\n${solutions}\n\nThis offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem, handwriting, or complex diagram.\n\nText read from the photo:\n${text}`;
   }
 
   return `I read this photo on your device without using AI credits, but this offline version could not confidently solve the question yet. It supports arithmetic and common percentage questions; algebra, longer word problems, handwriting, and complex diagrams need further work.\n\nText read from the photo:\n${text}`;
@@ -179,5 +179,5 @@ export function solveOfflineTextQuestion(question: string): string | null {
       : language === 'ja'
         ? '端末内で計算しました。インターネット、モデルのダウンロード、AIクレジットは不要です:'
         : 'Solved locally — no internet, account session, model download, or AI credits needed:';
-  return `${heading}\\n\\n${solutions}`;
+  return `${heading}\n\n${solutions}`;
 }
