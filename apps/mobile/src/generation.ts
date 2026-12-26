@@ -1,6 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as MediaLibrary from 'expo-media-library';
 
 const HORDE_API = 'https://aihorde.net/api/v2';
 const ANONYMOUS_API_KEY = '0000000000';
@@ -116,28 +118,38 @@ export async function shareGeneratedText(content: string, filename = 'nepgpt-doc
 }
 
 export async function shareGeneratedImage(imageUri: string): Promise<void> {
-  if (!imageUri) throw new Error('There is no generated image to share.');
+  if (!imageUri) throw new Error('There is no generated image to export.');
   const directory = FileSystem.cacheDirectory;
   if (!directory) throw new Error('File storage is not available on this device.');
-  let uri = directory + 'nepgpt-generated-image.webp';
-  let mimeType = 'image/webp';
+
+  let sourceUri = imageUri;
   if (imageUri.startsWith('data:image/')) {
     const comma = imageUri.indexOf(',');
     if (comma < 0) throw new Error('The generated image data is invalid.');
-    const header = imageUri.slice(0, comma);
-    const payload = imageUri.slice(comma + 1);
-    mimeType = header.slice(5, header.indexOf(';')) || 'image/webp';
-    const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/jpeg' ? 'jpg' : 'webp';
-    uri = directory + 'nepgpt-generated-image.' + extension;
-    await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.Base64 });
-  } else {
-    const extension = imageUri.split('?')[0].toLowerCase().endsWith('.png') ? 'png' : 'webp';
-    mimeType = extension === 'png' ? 'image/png' : 'image/webp';
-    uri = directory + 'nepgpt-generated-image.' + extension;
-    await FileSystem.downloadAsync(imageUri, uri);
+    const mimeType = imageUri.slice(5, imageUri.indexOf(';'));
+    const extension = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/png' ? 'png' : 'img';
+    sourceUri = directory + 'nepgpt-generated-source.' + extension;
+    await FileSystem.writeAsStringAsync(sourceUri, imageUri.slice(comma + 1), {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  } else if (imageUri.startsWith('http://') || imageUri.startsWith('https://')) {
+    sourceUri = directory + 'nepgpt-generated-source.img';
+    await FileSystem.downloadAsync(imageUri, sourceUri);
   }
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Image sharing is not available on this device.');
-  await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Share NepGPT image' });
+
+  // Always re-encode the generated image; changing a filename alone does not make it JPEG.
+  const converted = await ImageManipulator.manipulateAsync(sourceUri, [], {
+    compress: 0.92,
+    format: ImageManipulator.SaveFormat.JPEG,
+  });
+  const jpegUri = directory + 'nepgpt-generated-image-' + Date.now() + '.jpg';
+  await FileSystem.copyAsync({ from: converted.uri, to: jpegUri });
+
+  const permission = await MediaLibrary.requestPermissionsAsync(true);
+  if (!permission.granted) {
+    throw new Error('Photo library permission is needed to save the JPEG. Enable photo access in Android settings and try again.');
+  }
+  await MediaLibrary.createAssetAsync(jpegUri);
 }
 
 export async function shareGeneratedPdf(title: string, content: string): Promise<void> {
