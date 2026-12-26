@@ -28,9 +28,9 @@ In 2020, 500 teachers received tablets.
 Student outcomes improved by 8–10%.
 These figures are based on official government reports and public disclosures.
 `;
-const numericClaims = [...unsafeAnswer.matchAll(/\b\d+(?:[,.]\d+)?(?:\s*[–-]\s*\d+(?:[,.]\d+)?)?\s*(?:%|teachers|schools)\b/gi)];
+const numericClaims = [...unsafeAnswer.matchAll(/\\b\\d+(?:[,.]\\d+)?(?:\\s*[–-]\\s*\\d+(?:[,.]\\d+)?)?\\b/g)];
 assert.ok(numericClaims.length >= 3, 'Regression fixture should contain multiple unsupported numeric claims');
 assert.match(unsafeAnswer, /official government reports/i, 'Regression fixture should contain generic source attribution');
-assert.doesNotMatch(unsafeAnswer, /https?:\/\/|\[[^\]]+\]\([^)]+\)/i, 'Regression fixture should lack direct source links');
+assert.doesNotMatch(unsafeAnswer, /https?:\\/\\/|\\[[^\\]]+\\]\\([^)]+\\)/i, 'Regression fixture should lack direct source links');
 
 console.log('PASS government programme verification rules, statistics evidence requirements, citation honesty, and hallucination regression fixture');
