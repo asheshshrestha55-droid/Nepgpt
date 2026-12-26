@@ -102,39 +102,58 @@ export async function downloadOfflineVisionModel(onProgress: ProgressCallback): 
   onProgress(TOTAL_ESTIMATED_BYTES);
 }
 
-async function initializeVisionContext(): Promise<LocalLlamaContext> {
+function nativeErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === 'string' && error.trim()) return error;
+  if (error && typeof error === 'object') {
+    const value = error as Record<string, unknown>;
+    for (const key of ['message', 'what', 'details', 'code']) {
+      if (typeof value[key] === 'string' && value[key]) return value[key] as string;
+    }
+    try { return JSON.stringify(error); } catch { /* use fallback below */ }
+  }
+  return 'Unknown native runtime error';
+}
+
+async function initializeLocalContext(withVision: boolean): Promise<LocalLlamaContext> {
   const files = paths();
-  if (!(await getOfflineVisionModelStatus()).ready) {
-    throw new Error('The offline AI model is not fully installed. Connect to the internet and download it first.');
+  const status = await getOfflineVisionModelStatus();
+  if (status.modelBytes < MODEL_MIN_BYTES) {
+    throw new Error('The offline text model is not fully installed. Connect to the internet and download it first.');
+  }
+  if (withVision && status.projectorBytes < PROJECTOR_MIN_BYTES) {
+    throw new Error('The offline image model is not fully installed. Download the complete offline model first.');
   }
 
+  let stage = 'loading the text model';
+  let context: LocalLlamaContext | null = null;
   const initialization = initLlama({
     model: files.model,
     n_ctx: 2048,
-    n_batch: 128,
+    n_batch: 64,
     n_gpu_layers: 0,
     ctx_shift: false,
   });
 
-  let context: LocalLlamaContext;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     context = await Promise.race([
       initialization,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('The offline AI model took longer than 2 minutes to start. This phone may not have enough free memory; close other apps and try again.')), INITIALIZATION_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error('The offline model took longer than 2 minutes to load. This phone may not have enough free memory; close other apps and retry.')), INITIALIZATION_TIMEOUT_MS);
       }),
     ]);
   } catch (error) {
-    // If native initialization completes after the UI timeout, release the late
-    // context rather than leaving a large model allocated in the background.
     void initialization.then((lateContext) => lateContext.release().catch(() => {})).catch(() => {});
-    throw error;
+    throw new Error(`Offline ${withVision ? 'image' : 'text'} model failed while ${stage}: ${nativeErrorMessage(error)}`);
   } finally {
     if (timer) clearTimeout(timer);
   }
 
+  if (!withVision) return context;
+
   try {
+    stage = 'initializing image understanding';
     let multimodalTimer: ReturnType<typeof setTimeout> | undefined;
     const initialized = await Promise.race([
       context.initMultimodal({ path: files.projector, use_gpu: false }),
@@ -145,28 +164,58 @@ async function initializeVisionContext(): Promise<LocalLlamaContext> {
     if (!initialized || !(await context.isMultimodalEnabled())) {
       throw new Error('The native runtime could not initialize the image projector.');
     }
+    stage = 'checking image support';
     const support = await context.getMultimodalSupport();
     if (!support.vision) throw new Error('The installed model does not expose image understanding on this device.');
     return context;
   } catch (error) {
     await context.release().catch(() => {});
-    const detail = error instanceof Error ? error.message : 'unknown native runtime error';
-    throw new Error(`Advanced offline AI could not start on this phone: ${detail}`);
+    throw new Error(`Offline image model failed while ${stage}: ${nativeErrorMessage(error)}`);
+  }
+}
+
+async function getTextContext(): Promise<LocalLlamaContext> {
+  if (activeContext) return activeContext;
+  if (contextInitialization) return contextInitialization;
+
+  const initialization = initializeLocalContext(false);
+  contextInitialization = initialization;
+  try {
+    const context = await initialization;
+    activeContext = context;
+    multimodalReady = false;
+    return context;
+  } finally {
+    if (contextInitialization === initialization) contextInitialization = null;
   }
 }
 
 async function getVisionContext(): Promise<LocalLlamaContext> {
   if (activeContext && multimodalReady) return activeContext;
+  if (contextInitialization) {
+    await contextInitialization.catch(() => {});
+    if (activeContext && multimodalReady) return activeContext;
+  }
   if (contextInitialization) return contextInitialization;
 
-  contextInitialization = initializeVisionContext();
+  // Text chat uses a lighter context without the large image projector.
+  // Release it before enabling vision to avoid holding two model copies in RAM.
+  if (activeContext) {
+    const previous = activeContext;
+    activeContext = null;
+    multimodalReady = false;
+    await previous.release().catch(() => {});
+  }
+
+  const initialization = initializeLocalContext(true);
+  contextInitialization = initialization;
   try {
-    const context = await contextInitialization;
+    const context = await initialization;
     activeContext = context;
     multimodalReady = true;
     return context;
   } finally {
-    contextInitialization = null;
+    if (contextInitialization === initialization) contextInitialization = null;
   }
 }
 
@@ -235,7 +284,7 @@ export async function answerPhotoWithOfflineVision(imageUri: string, question: s
 }
 
 export async function answerTextWithOfflineVision(question: string, onProgress?: GenerationProgress, history: OfflineHistoryMessage[] = []): Promise<string> {
-  const context = await getVisionContext();
+  const context = await getTextContext();
   const recentHistory = history.slice(-4).map((message) => ({
     role: message.role,
     content: message.content.slice(-600),
