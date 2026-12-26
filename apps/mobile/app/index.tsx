@@ -7,6 +7,7 @@ import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { generateCommunityImage, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
@@ -126,6 +127,9 @@ export default function Home() {
   const voiceStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
+  const [showCreateMenu, setShowCreateMenu] = useState(false);
+  const [showImageGenerator, setShowImageGenerator] = useState(false);
+  const [imagePrompt, setImagePrompt] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [chatMode, setChatMode] = useState<'online' | 'offline'>('online');
   const [showVoiceLanguages, setShowVoiceLanguages] = useState(false);
@@ -325,6 +329,71 @@ export default function Home() {
   }
 
   function addPhoto() { setError(''); setShowAttachmentMenu(true); }
+
+  function startCreateAction(kind: 'document' | 'code' | 'presentation' | 'spreadsheet' | 'diagram') {
+    const prompts = {
+      document: 'Create a polished, well-structured document about: ',
+      code: 'Generate complete, readable and secure code for: Include setup instructions and tests.',
+      presentation: 'Create a presentation on: Provide a title and slide-by-slide content, with speaker notes and visual suggestions.',
+      spreadsheet: 'Create a spreadsheet for: Return valid CSV only, with a header row and no Markdown fences.',
+      diagram: 'Create a clear Mermaid diagram for: Return only valid Mermaid code in a fenced code block.',
+    };
+    setShowCreateMenu(false);
+    setChatMode('online');
+    setText(prompts[kind]);
+  }
+
+  async function createImage() {
+    if (busy || !imagePrompt.trim()) return;
+    setShowImageGenerator(false);
+    setBusy(true);
+    setBusyLabel('Preparing your image…');
+    setError('');
+    try {
+      const imageUri = await generateCommunityImage(imagePrompt, setBusyLabel);
+      setMessages(current => [...current, {
+        id: String(Date.now()),
+        role: 'assistant',
+        content: 'Your image is ready. The image was created using the community-powered AI image service.',
+        imageUri,
+      }]);
+      setImagePrompt('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Image generation failed. Please try again.');
+    } finally {
+      setBusy(false);
+      setBusyLabel('NepGPT is thinking…');
+    }
+  }
+
+  async function exportImage(imageUri: string) {
+    try {
+      setError('');
+      await shareGeneratedImage(imageUri);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not share the generated image.');
+    }
+  }
+
+  async function exportPdf(content: string) {
+    try {
+      setError('');
+      await shareGeneratedPdf('NepGPT generated document', content);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the PDF.');
+    }
+  }
+
+  async function exportText(content: string) {
+    try {
+      setError('');
+      const firstLine = content.split(String.fromCharCode(10))[0] || '';
+      const isCsv = firstLine.split(',').length >= 2 && !firstLine.includes('```');
+      await shareGeneratedText(content, isCsv ? 'nepgpt-spreadsheet.csv' : 'nepgpt-document.txt', isCsv ? 'text/csv' : 'text/plain');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not export this content.');
+    }
+  }
 
   async function startListening() {
     if (isListening || voiceStarting) return;
@@ -575,7 +644,13 @@ export default function Home() {
                       <View style={{ width: 27, height: 27, borderRadius: 10, backgroundColor: '#343434', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16 }}>✦</Text></View>
                       <Text style={{ color: '#f4f4f5', fontWeight: '700' }}>NepGPT</Text>
                     </View>
+                    {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: '100%', height: 280, borderRadius: 14, marginBottom: 12, backgroundColor: '#181818' }} />}
                     <Text selectable style={{ color: '#e4e4e7', lineHeight: 24, fontSize: 15 }}>{item.content}</Text>
+                    {!!item.imageUri && <Pressable onPress={() => void exportImage(item.imageUri!)} style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030', marginBottom: 8 }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↗ Share image</Text></Pressable>}
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                      <Pressable onPress={() => void exportPdf(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ PDF</Text></Pressable>
+                      <Pressable onPress={() => void exportText(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Text</Text></Pressable>
+                    </View>
                     <Pressable onPress={() => speakReply(item.content)} disabled={!voicePreferenceReady || !voiceRepliesEnabled} accessibilityState={{ disabled: !voicePreferenceReady || !voiceRepliesEnabled }} style={{ alignSelf: 'flex-start', marginTop: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 15, backgroundColor: '#303030', opacity: voiceRepliesEnabled && voicePreferenceReady ? 1 : 0.45 }}><Text style={{ color: '#d4d4d8', fontSize: 12 }}>▶ Listen</Text></Pressable>
                   </View>
                 )}
@@ -604,7 +679,8 @@ export default function Home() {
 
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#303030', borderRadius: 27, paddingHorizontal: 8, paddingVertical: 7, borderWidth: 1, borderColor: '#454545' }}>
-            <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#e4e4e7', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
+            <Pressable onPress={() => setShowCreateMenu(true)} accessibilityRole="button" accessibilityLabel="Open creation tools" style={{ width: 40, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#e4e4e7', fontSize: 20 }}>✦</Text></Pressable>
+            <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" style={{ width: 40, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#e4e4e7', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
             <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT" placeholderTextColor="#a1a1aa" multiline textAlignVertical="center" scrollEnabled style={{ flex: 1, minHeight: 42, color: '#fff', paddingHorizontal: 3, paddingTop: 8, paddingBottom: 8, maxHeight: 120, fontSize: 15 }} />
             <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#6b2738' : 'transparent' }}><Text style={{ color: '#f4f4f5', fontSize: 19 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
             <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: busy || (!text.trim() && !attachment) ? '#55555b' : '#f4f4f5' }}>
@@ -651,6 +727,40 @@ export default function Home() {
             </View>
           </View>
           <Pressable style={{ flex: 1 }} onPress={() => setShowSidebar(false)} accessibilityLabel="Close sidebar" />
+        </View>
+      </Modal>
+
+      <Modal visible={showCreateMenu} transparent animationType="fade" onRequestClose={() => setShowCreateMenu(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.62)' }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setShowCreateMenu(false)} accessibilityLabel="Close creation tools" />
+          <View style={{ backgroundColor: '#202020', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, borderWidth: 1, borderColor: '#454545' }}>
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginBottom: 6 }}>Create with NepGPT</Text>
+            <Text style={{ color: '#a1a1aa', fontSize: 13, marginBottom: 16 }}>Generate content in chat, then export it as a file.</Text>
+            <Pressable onPress={() => { setShowCreateMenu(false); setShowImageGenerator(true); }} style={{ padding: 15, borderRadius: 13, backgroundColor: '#343434', marginBottom: 8 }}><Text style={{ color: '#fff', fontWeight: '700' }}>🎨 Create an image</Text></Pressable>
+            {([
+              ['document', '📄 Write a document'],
+              ['code', '💻 Generate code'],
+              ['presentation', '📊 Create a presentation'],
+              ['spreadsheet', '▦ Create a spreadsheet (CSV)'],
+              ['diagram', '◇ Create a diagram (Mermaid)'],
+            ] as const).map(([kind, label]) => (
+              <Pressable key={kind} onPress={() => startCreateAction(kind)} style={{ padding: 14, borderRadius: 12, backgroundColor: '#2b2b2b', marginBottom: 7 }}><Text style={{ color: '#e4e4e7', fontWeight: '600' }}>{label}</Text></Pressable>
+            ))}
+            <Pressable onPress={() => setShowCreateMenu(false)} style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: '#d4d4d8', fontWeight: '700' }}>Cancel</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={showImageGenerator} transparent animationType="slide" onRequestClose={() => setShowImageGenerator(false)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.68)' }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setShowImageGenerator(false)} accessibilityLabel="Close image generator" />
+          <View style={{ backgroundColor: '#202020', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, borderWidth: 1, borderColor: '#454545' }}>
+            <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', marginBottom: 8 }}>Create an image</Text>
+            <Text style={{ color: '#d4d4d8', fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Free community-powered generation. Anonymous prompts and image metadata are shared with the service's research partner, LAION. Do not include private or identifying information. Queue times and availability vary.</Text>
+            <TextInput value={imagePrompt} onChangeText={setImagePrompt} multiline placeholder="Describe the image you want…" placeholderTextColor="#888" textAlignVertical="top" style={{ minHeight: 110, maxHeight: 170, color: '#fff', backgroundColor: '#303030', borderRadius: 13, padding: 14, marginBottom: 12 }} />
+            <Pressable onPress={() => void createImage()} disabled={!imagePrompt.trim() || busy} style={{ padding: 15, borderRadius: 14, backgroundColor: '#f4f4f5', alignItems: 'center', opacity: !imagePrompt.trim() || busy ? 0.5 : 1 }}><Text style={{ color: '#171717', fontWeight: '800' }}>Generate image</Text></Pressable>
+            <Pressable onPress={() => setShowImageGenerator(false)} style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: '#d4d4d8', fontWeight: '700' }}>Cancel</Text></Pressable>
+          </View>
         </View>
       </Modal>
 
