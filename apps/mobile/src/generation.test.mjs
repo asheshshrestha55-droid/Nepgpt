@@ -8,6 +8,7 @@ test('image generation uses the anonymous community API without embedding a priv
   assert.ok(source.includes("ANONYMOUS_API_KEY = '0000000000'"));
   assert.ok(source.includes('https://aihorde.net/api/v2'));
   assert.ok(source.includes('/generate/async'));
+  assert.ok(source.includes('/generate/check/'));
   assert.ok(source.includes('/generate/status/'));
   assert.ok(source.includes('censor_nsfw: true'));
   assert.ok(source.includes('5 * 60_000'));
