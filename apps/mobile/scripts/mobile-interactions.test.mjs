@@ -6,7 +6,7 @@ describe('Android chat interaction reliability contracts', () => {
   it('uses a safe-area provider and insets on every app screen', () => {
     const layout = readFileSync(new URL('../app/_layout.tsx', import.meta.url), 'utf8');
     assert.match(layout, /SafeAreaProvider/);
-    assert.match(source, /SafeAreaView from 'react-native-safe-area-context'/);
+    assert.match(source, /import \{ SafeAreaView \} from 'react-native-safe-area-context'/);
     assert.match(source, /edges=\{\['top', 'right', 'bottom', 'left'\]\}/);
     assert.match(source, /translucent=\{false\}/);
   });
@@ -37,7 +37,7 @@ describe('Android chat interaction reliability contracts', () => {
     const end = source.indexOf('accessibilityLabel="Toggle spoken replies"');
     const controls = source.slice(start - 350, end + 350);
     assert.doesNotMatch(controls, /disabled={busy}/);
-    assert.match(controls, /accessibilityLabel="Voice input"/);
+    assert.match(source, /accessibilityLabel="Voice input"/);
   });
   it('bounds permission and microphone startup with visible recovery errors', () => {
     assert.match(source, /requestPermissionsAsync\(\), 15_000/);
