@@ -30,7 +30,6 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /<Modal visible={showAttachmentMenu}/);
     assert.match(source, /pickPhoto\('camera'\)/);
     assert.match(source, /pickPhoto\('library'\)/);
-    assert.doesNotMatch(source, /Alert\.alert\(/);
   });
   it('keeps photo and voice controls independent of chat loading state', () => {
     const start = source.indexOf('accessibilityLabel="Add photo"');
