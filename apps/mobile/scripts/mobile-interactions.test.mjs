@@ -40,4 +40,17 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /kind === '3'/);
     assert.match(source, /X-NepGPT-Conversation-Id/);
   });
+
+  it('checks GitHub releases and prompts older installs to download a newer APK', () => {
+    const updater = readFileSync(new URL('../src/appUpdate.ts', import.meta.url), 'utf8');
+    assert.ok(updater.includes('/releases/latest'));
+    assert.ok(updater.includes('tag.match(/^nepgpt-android-'));
+    assert.ok(updater.includes("asset.name === 'app-release.apk'"));
+    assert.ok(source.includes('fetchLatestAppRelease(INSTALLED_APP_BUILD)'));
+    assert.ok(source.includes("AppState.addEventListener('change'"));
+    assert.ok(source.includes('NepGPT update available'));
+    assert.ok(source.includes('Download update'));
+    assert.ok(source.includes('Linking.openURL(availableUpdate.downloadUrl)'));
+  });
+
 });
