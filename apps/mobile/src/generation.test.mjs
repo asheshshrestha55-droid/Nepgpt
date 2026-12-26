@@ -26,8 +26,10 @@ test('generated content can be exported as a text file and PDF', () => {
 
 test('generated images are converted to actual JPEG bytes before export', () => {
   assert.ok(source.includes("import * as ImageManipulator from 'expo-image-manipulator'"));
+  assert.ok(source.includes("import * as MediaLibrary from 'expo-media-library'"));
   assert.ok(source.includes('ImageManipulator.SaveFormat.JPEG'));
   assert.ok(source.includes("nepgpt-generated-image.jpg"));
-  assert.ok(source.includes("mimeType: 'image/jpeg'"));
-  assert.ok(source.includes("dialogTitle: 'Save NepGPT image as JPEG'"));
+  assert.ok(source.includes("MediaLibrary.requestPermissionsAsync(true)"));
+  assert.ok(source.includes("MediaLibrary.createAssetAsync(jpegUri)"));
+  assert.ok(source.includes("'.jpg'"));
 });
