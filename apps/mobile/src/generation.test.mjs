@@ -17,6 +17,7 @@ test('image generation uses the anonymous community API without embedding a priv
 test('generated content can be exported as a text file and PDF', () => {
   assert.ok(source.includes('shareGeneratedText'));
   assert.ok(source.includes('shareGeneratedPdf'));
+  assert.ok(source.includes('shareGeneratedImage'));
   assert.ok(source.includes('Print.printToFileAsync'));
   assert.ok(source.includes('Sharing.shareAsync'));
   assert.ok(source.includes('escapeHtml'));
