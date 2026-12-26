@@ -9,20 +9,20 @@ const CLIENT_AGENT = 'NepGPT:1.0.0';
 export type ImageGenerationProgress = (message: string) => void;
 
 function imageDataUri(value: string): string {
-  if (/^https?:\\/\\//i.test(value) || value.startsWith('data:image/')) return value;
+  if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('data:image/')) return value;
   const mime = value.startsWith('iVBORw0KGgo') ? 'image/png'
     : value.startsWith('/9j/') ? 'image/jpeg'
     : value.startsWith('R0lGOD') ? 'image/gif'
     : 'image/webp';
-  return `data:${mime};base64,${value}`;
+  return 'data:' + mime + ';base64,' + value;
 }
 
 async function readJson(response: Response): Promise<any> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = typeof body.message === 'string' ? body.message : `HTTP ${response.status}`;
+    const detail = typeof body.message === 'string' ? body.message : 'HTTP ' + response.status;
     if (response.status === 429) throw new Error('The free community image queue is busy. Please wait and try again.');
-    throw new Error(`Image generation service: ${detail}`);
+    throw new Error('Image generation service: ' + detail);
   }
   return body;
 }
@@ -45,7 +45,7 @@ export async function generateCommunityImage(
   let requestId = '';
   try {
     onProgress('Sending your prompt to the community image service…');
-    const submitted = await readJson(await fetch(`${HORDE_API}/generate/async`, {
+    const submitted = await readJson(await fetch(HORDE_API + '/generate/async', {
       method: 'POST',
       headers,
       signal: submitController.signal,
@@ -65,37 +65,36 @@ export async function generateCommunityImage(
   const startedAt = Date.now();
   while (Date.now() - startedAt < 5 * 60_000) {
     await new Promise(resolve => setTimeout(resolve, 4_000));
-    const response = await fetch(`${HORDE_API}/generate/status/${encodeURIComponent(requestId)}`, {
+    const response = await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
       headers: { 'Client-Agent': CLIENT_AGENT },
       signal: AbortSignal.timeout(20_000),
     });
     const status = await readJson(response);
     if (status.faulted) throw new Error('The community image worker could not complete this request. Please try again.');
     const generation = Array.isArray(status.generations) ? status.generations.find((item: any) => typeof item.img === 'string') : null;
-    if (generation?.img) return imageDataUri(generation.img);
+    if (generation && generation.img) return imageDataUri(generation.img);
     if (status.is_possible === false) throw new Error('No available community worker can create this image right now. Try again later.');
-    const queue = typeof status.queue_position === 'number' ? `Queue position: ${status.queue_position}.` : 'Waiting for a volunteer image worker.';
-    const eta = typeof status.wait_time === 'number' && status.wait_time > 0 ? ` Estimated wait: about ${Math.ceil(status.wait_time / 60)} min.` : '';
-    onProgress(`${queue}${eta}`);
+    const queue = typeof status.queue_position === 'number' ? 'Queue position: ' + status.queue_position + '.' : 'Waiting for a volunteer image worker.';
+    const eta = typeof status.wait_time === 'number' && status.wait_time > 0 ? ' Estimated wait: about ' + Math.ceil(status.wait_time / 60) + ' min.' : '';
+    onProgress(queue + eta);
     if (status.done) throw new Error('The image request finished without returning an image.');
   }
   throw new Error('Image generation is taking longer than expected. The community queue may be busy; try again later.');
 }
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character] || character);
+  return value.split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;')
+    .split('"').join('&quot;').split("'").join('&#39;');
 }
 
 function textToHtml(content: string): string {
-  return content.split(/\\r?\\n/).map(line => {
+  return content.split(String.fromCharCode(10)).map(line => {
     const safe = escapeHtml(line);
-    if (/^###\\s/.test(line)) return `<h3>${escapeHtml(line.replace(/^###\\s/, ''))}</h3>`;
-    if (/^##\\s/.test(line)) return `<h2>${escapeHtml(line.replace(/^##\\s/, ''))}</h2>`;
-    if (/^#\\s/.test(line)) return `<h1>${escapeHtml(line.replace(/^#\\s/, ''))}</h1>`;
-    if (/^[-*]\\s/.test(line)) return `<p class="bullet">• ${escapeHtml(line.replace(/^[-*]\\s/, ''))}</p>`;
-    return safe ? `<p>${safe}</p>` : '<div class="space"></div>';
+    if (line.startsWith('### ')) return '<h3>' + escapeHtml(line.slice(4)) + '</h3>';
+    if (line.startsWith('## ')) return '<h2>' + escapeHtml(line.slice(3)) + '</h2>';
+    if (line.startsWith('# ')) return '<h1>' + escapeHtml(line.slice(2)) + '</h1>';
+    if (line.startsWith('- ') || line.startsWith('* ')) return '<p class="bullet">• ' + escapeHtml(line.slice(2)) + '</p>';
+    return safe ? '<p>' + safe + '</p>' : '<div class="space"></div>';
   }).join('');
 }
 
@@ -103,8 +102,8 @@ export async function shareGeneratedText(content: string, filename = 'nepgpt-doc
   if (!content.trim()) throw new Error('There is no generated content to export.');
   const directory = FileSystem.cacheDirectory;
   if (!directory) throw new Error('File storage is not available on this device.');
-  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
-  const uri = `${directory}${safeName}`;
+  const safeName = filename.split('/').join('_').split(String.fromCharCode(92)).join('_').slice(0, 80);
+  const uri = directory + safeName;
   await FileSystem.writeAsStringAsync(uri, content, { encoding: FileSystem.EncodingType.UTF8 });
   if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device.');
   await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Share from NepGPT' });
@@ -112,12 +111,11 @@ export async function shareGeneratedText(content: string, filename = 'nepgpt-doc
 
 export async function shareGeneratedPdf(title: string, content: string): Promise<void> {
   if (!content.trim()) throw new Error('There is no generated content to export.');
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>
-    body{font-family:Arial,sans-serif;color:#202124;padding:28px;line-height:1.55;font-size:12pt}
-    h1{font-size:22pt;margin:0 0 22px}h2{font-size:16pt;margin-top:20px}h3{font-size:13pt;margin-top:16px}
-    p{margin:0 0 9px;white-space:pre-wrap}.bullet{padding-left:12px}.space{height:8px}
-    @page{margin:22mm}
-  </style></head><body><h1>${escapeHtml(title)}</h1>${textToHtml(content)}</body></html>`;
+  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
+    'body{font-family:Arial,sans-serif;color:#202124;padding:28px;line-height:1.55;font-size:12pt}' +
+    'h1{font-size:22pt;margin:0 0 22px}h2{font-size:16pt;margin-top:20px}h3{font-size:13pt;margin-top:16px}' +
+    'p{margin:0 0 9px;white-space:pre-wrap}.bullet{padding-left:12px}.space{height:8px}@page{margin:22mm}' +
+    '</style></head><body><h1>' + escapeHtml(title) + '</h1>' + textToHtml(content) + '</body></html>';
   const result = await Print.printToFileAsync({ html });
   if (!(await Sharing.isAvailableAsync())) throw new Error('PDF sharing is not available on this device.');
   await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf', dialogTitle: 'Share NepGPT PDF' });
