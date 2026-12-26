@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.nepgpt.app",
+      "versionCode": 1,
       "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
