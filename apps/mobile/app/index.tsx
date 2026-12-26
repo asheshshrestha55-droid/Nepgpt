@@ -343,14 +343,15 @@ export default function Home() {
     setText(prompts[kind]);
   }
 
-  async function createImage() {
-    if (busy || !imagePrompt.trim()) return;
+  async function createImage(promptOverride?: string) {
+    const prompt = (promptOverride ?? imagePrompt).trim();
+    if (busy || !prompt) return;
     setShowImageGenerator(false);
     setBusy(true);
     setBusyLabel('Preparing your image…');
     setError('');
     try {
-      const imageUri = await generateCommunityImage(imagePrompt, setBusyLabel);
+      const imageUri = await generateCommunityImage(prompt, setBusyLabel);
       setMessages(current => [...current, {
         id: String(Date.now()),
         role: 'assistant',
@@ -460,6 +461,13 @@ export default function Home() {
   async function send() {
     const value = text.trim();
     if ((!value && !attachment) || busy || !token) return;
+    const directImageIntent = /^(please\\s+)?(create|generate|draw|make|design|illustrate)\\b[\\s\\S]{0,120}\\b(image|picture|photo|illustration|logo|wallpaper|poster|icon)\\b/i.test(value);
+    if (chatMode === 'online' && !attachment && directImageIntent) {
+      setMessages(current => [...current, { id: String(Date.now()), role: 'user', content: value }]);
+      setText('');
+      await createImage(value);
+      return;
+    }
     if (isListening) ExpoSpeechRecognitionModule.stop();
     const userMessage: Message = {
       id: String(Date.now()),
