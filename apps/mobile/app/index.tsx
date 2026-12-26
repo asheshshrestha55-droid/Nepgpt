@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
+import { View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
@@ -460,11 +461,11 @@ export default function Home() {
     void Speech.stop();
   }
 
-  if (!authReady) return <SafeAreaView style={{ flex: 1, backgroundColor: '#101014', justifyContent: 'center' }}><ActivityIndicator color="#ffffff" /></SafeAreaView>;
+  if (!authReady) return <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#101014', justifyContent: 'center' }}><ActivityIndicator color="#ffffff" /></SafeAreaView>;
 
   if (!token) return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#101014' }}>
-      <StatusBar style="light" />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#101014' }}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', padding: 26 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#25252b', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 }}>
           <Text style={{ color: '#fff', fontSize: 30, fontWeight: '700' }}>✦</Text>
@@ -486,8 +487,8 @@ export default function Home() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#212121' }}>
-      <StatusBar style="light" />
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#212121' }}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ height: 58, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#303030' }}>
           <Pressable onPress={() => setShowSidebar(true)} accessibilityRole="button" accessibilityLabel="Open chat history" style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 }}>
