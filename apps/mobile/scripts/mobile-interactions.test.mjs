@@ -40,7 +40,9 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /accessibilityLabel="Voice input"/);
   });
   it('bounds permission and microphone startup with visible recovery errors', () => {
-    assert.match(source, /requestPermissionsAsync\(\), 15_000/);
+    assert.match(source, /requestPermissionsAsync\(\)/);
+    assert.match(source, /requestMicrophonePermissionsAsync\(\)/);
+    assert.match(source, /withDeadline\(permissionRequest, 15_000/);
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
   });
