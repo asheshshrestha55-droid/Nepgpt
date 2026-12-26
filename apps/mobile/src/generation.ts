@@ -115,6 +115,31 @@ export async function shareGeneratedText(content: string, filename = 'nepgpt-doc
   await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Share from NepGPT' });
 }
 
+export async function shareGeneratedImage(imageUri: string): Promise<void> {
+  if (!imageUri) throw new Error('There is no generated image to share.');
+  const directory = FileSystem.cacheDirectory;
+  if (!directory) throw new Error('File storage is not available on this device.');
+  let uri = directory + 'nepgpt-generated-image.webp';
+  let mimeType = 'image/webp';
+  if (imageUri.startsWith('data:image/')) {
+    const comma = imageUri.indexOf(',');
+    if (comma < 0) throw new Error('The generated image data is invalid.');
+    const header = imageUri.slice(0, comma);
+    const payload = imageUri.slice(comma + 1);
+    mimeType = header.slice(5, header.indexOf(';')) || 'image/webp';
+    const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/jpeg' ? 'jpg' : 'webp';
+    uri = directory + 'nepgpt-generated-image.' + extension;
+    await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.Base64 });
+  } else {
+    const extension = imageUri.split('?')[0].toLowerCase().endsWith('.png') ? 'png' : 'webp';
+    mimeType = extension === 'png' ? 'image/png' : 'image/webp';
+    uri = directory + 'nepgpt-generated-image.' + extension;
+    await FileSystem.downloadAsync(imageUri, uri);
+  }
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Image sharing is not available on this device.');
+  await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Share NepGPT image' });
+}
+
 export async function shareGeneratedPdf(title: string, content: string): Promise<void> {
   if (!content.trim()) throw new Error('There is no generated content to export.');
   const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
