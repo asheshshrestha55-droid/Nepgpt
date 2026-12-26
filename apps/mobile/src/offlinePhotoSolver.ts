@@ -115,11 +115,16 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
   const normalized = normalizeMathText(text);
   const indexedAnswers = extractPercentageAnswers(normalized);
   const seen = new Set(indexedAnswers.map(({ expression }) => expression));
-  const pattern = /[\d.()\s]+(?:[+\-*/^%][\d.()\s]+)+/g;
+  const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
+  const percentageExpressionPattern = /[\d.()]+[ \t]*%[ \t]*[*/][ \t]*[\d.()]+/g;
   let lineOffset = 0;
 
   for (const line of normalized.split(/\r?\n/)) {
-    for (const match of line.matchAll(pattern)) {
+    const matches = [
+      ...line.matchAll(pattern),
+      ...line.matchAll(percentageExpressionPattern),
+    ].sort((left, right) => (left.index ?? 0) - (right.index ?? 0));
+    for (const match of matches) {
       const expression = match[0].trim().replace(/[.,;:!?]+$/, '');
       if (!expression || seen.has(expression)) continue;
       const answer = evaluateArithmetic(expression);
