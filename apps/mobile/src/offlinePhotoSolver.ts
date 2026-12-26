@@ -1,6 +1,6 @@
 function tokenize(expression: string): string[] | null {
-  const compact = expression.replace(/\s+/g, '');
-  const tokens = compact.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/^])/g);
+  const compact = expression.replace(/\\s+/g, '');
+  const tokens = compact.match(/(?:\\d+(?:\\.\\d*)?|\\.\\d+|[()+\\-*/^%])/g);
   if (!tokens || tokens.join('') !== compact) return null;
   return tokens;
 }
@@ -14,13 +14,21 @@ function evaluateArithmetic(expression: string): number | null {
     const token = tokens[index++];
     if (token === '+') return primary();
     if (token === '-') return -primary();
+    let value: number;
     if (token === '(') {
-      const value = addSub();
+      value = addSub();
       if (tokens[index++] !== ')') throw new Error('Missing closing parenthesis');
-      return value;
+    } else {
+      if (!token || !/^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(token)) throw new Error('Expected a number');
+      value = Number(token);
     }
-    if (!token || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) throw new Error('Expected a number');
-    return Number(token);
+    // A postfix percent converts a value to its percentage equivalent:
+    // 25% = 0.25, so 25% * 80 = 20.
+    while (tokens[index] === '%') {
+      index++;
+      value /= 100;
+    }
+    return value;
   }
 
   function power(): number {
@@ -64,7 +72,10 @@ function evaluateArithmetic(expression: string): number | null {
 
 function normalizeMathText(value: string): string {
   return value
-    .replace(/[０-９]/g, (character) => String(character.charCodeAt(0) - 0xff10))
+    .normalize('NFKC')
+    .replace(/[\\u0966-\\u096f]/g, (character) => String(character.charCodeAt(0) - 0x0966))
+    .replace(/[\\u0660-\\u0669]/g, (character) => String(character.charCodeAt(0) - 0x0660))
+    .replace(/[\\u06f0-\\u06f9]/g, (character) => String(character.charCodeAt(0) - 0x06f0))
     .replace(/×/g, '*')
     .replace(/[÷／]/g, '/')
     .replace(/[−–—]/g, '-')
@@ -72,13 +83,47 @@ function normalizeMathText(value: string): string {
     .replace(/[＝]/g, '=');
 }
 
-export function extractArithmeticAnswers(text: string): Array<{ expression: string; answer: number }> {
-  const normalized = normalizeMathText(text);
+function extractPercentageAnswers(normalized: string): Array<{ expression: string; answer: number }> {
   const answers: Array<{ expression: string; answer: number }> = [];
   const seen = new Set<string>();
-  const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
+  const percent = '(?:%|percent(?:age)?|per\\s*cent|प्रतिशत|パーセント)';
+  const number = '(\\d+(?:\\.\\d+)?|\\.\\d+)';
 
-  for (const line of normalized.split(/\r?\n/)) {
+  // Percentage-first forms: "25% of 80", "25 percent of 80",
+  // "२५ प्रतिशत ८० को", and equivalent short prompts.
+  const percentageFirst = new RegExp(`(?<![\\d.])${number}\\s*${percent}\\s*(?:(?:of|को|का|की|の)\\s*)?${number}(?![\\d.])`, 'giu');
+  for (const match of normalized.matchAll(percentageFirst)) {
+    const percentage = Number(match[1]);
+    const base = Number(match[2]);
+    if (!Number.isFinite(percentage) || !Number.isFinite(base)) continue;
+    const expression = `${percentage}% of ${base}`;
+    if (seen.has(expression)) continue;
+    seen.add(expression);
+    answers.push({ expression, answer: Number((percentage * base / 100).toFixed(8)) });
+  }
+
+  // Base-first forms: Nepali/Hindi "80 को/का 25 प्रतिशत" and
+  // Japanese "80の25%".
+  const baseFirst = new RegExp(`(?<![\\d.])${number}\\s*(?:को|का|की|の)\\s*${number}\\s*${percent}(?![\\d.])`, 'giu');
+  for (const match of normalized.matchAll(baseFirst)) {
+    const base = Number(match[1]);
+    const percentage = Number(match[2]);
+    if (!Number.isFinite(percentage) || !Number.isFinite(base)) continue;
+    const expression = `${percentage}% of ${base}`;
+    if (seen.has(expression)) continue;
+    seen.add(expression);
+    answers.push({ expression, answer: Number((percentage * base / 100).toFixed(8)) });
+  }
+  return answers;
+}
+
+export function extractArithmeticAnswers(text: string): Array<{ expression: string; answer: number }> {
+  const normalized = normalizeMathText(text);
+  const answers: Array<{ expression: string; answer: number }> = extractPercentageAnswers(normalized);
+  const seen = new Set(answers.map(({ expression }) => expression));
+  const pattern = /[\\d.()\\s]+(?:[+\\-*/^%][\\d.()\\s]+|%)/g;
+
+  for (const line of normalized.split(/\\r?\\n/)) {
     for (const match of line.matchAll(pattern)) {
       const expression = match[0].trim().replace(/[.,;:!?]+$/, '');
       if (!expression || seen.has(expression)) continue;
@@ -89,7 +134,7 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
       if (answers.length >= 8) return answers;
     }
   }
-  return answers;
+  return answers.slice(0, 8);
 }
 
 export function solveOfflinePhotoQuestion(recognizedText: string): string {
@@ -102,17 +147,16 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
   if (answers.length) {
     const solutions = answers.map(({ expression, answer }, index) =>
       `${index + 1}. ${expression} = ${answer}`
-    ).join('\n');
-    return `Solved on your device — no AI credits used:\n\n${solutions}\n\nThis first offline version solves arithmetic expressions. It may not yet understand word problems, handwriting, or complex diagrams.\n\nText read from the photo:\n${text}`;
+    ).join('\\n');
+    return `Solved on your device — no AI credits used:\\n\\n${solutions}\\n\\nThis offline solver handles arithmetic and common percentage questions. It may not yet understand every word problem, handwriting, or complex diagram.\\n\\nText read from the photo:\\n${text}`;
   }
 
-  return `I read this photo on your device without using AI credits, but this first offline version could not confidently solve the question yet. It currently solves arithmetic expressions; algebra, word problems, handwriting, and complex diagrams need further work.\n\nText read from the photo:\n${text}`;
+  return `I read this photo on your device without using AI credits, but this offline version could not confidently solve the question yet. It supports arithmetic and common percentage questions; algebra, longer word problems, handwriting, and complex diagrams need further work.\\n\\nText read from the photo:\\n${text}`;
 }
-
 
 export function solveOfflineTextQuestion(question: string): string | null {
   const answers = extractArithmeticAnswers(question);
   if (!answers.length) return null;
-  const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
-  return `Solved locally — no internet, account session, model download, or AI credits needed:\n\n${solutions}`;
+  const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\\n');
+  return `Solved locally — no internet, account session, model download, or AI credits needed:\\n\\n${solutions}`;
 }
