@@ -175,7 +175,7 @@ function tokenize(value: string): string[] {
 const QUERY_STOP_WORDS = new Set([
   'a', 'an', 'the', 'is', 'are', 'was', 'were', 'what', 'how', 'why', 'who', 'when', 'where',
   'tell', 'me', 'about', 'please', 'explain', 'give', 'show', 'of', 'in', 'on', 'to', 'for',
-  'with', 'and', 'or', 'but', 'this', 'that', 'it', 'my', 'your', 'new', 'fact', 'not',
+  'with', 'and', 'or', 'but', 'this', 'that', 'it', 'my', 'your', 'new', 'fact', 'not', 'match', 'won', 'yesterday',
   'के', 'में', 'है', 'हैं', 'का', 'की', 'को', 'और', 'क्या', 'क्यों',
   'र', 'छ', 'छन्', 'हो', 'मा', 'लाई', 'बाट',
   'の', 'と', 'は', 'が', 'を', 'に', 'で', 'です', 'ます',
