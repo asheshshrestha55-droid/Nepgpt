@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
+import { View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
+import { fetchLatestAppUpdate } from '../src/updateChecker';
 import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
@@ -136,6 +138,7 @@ export default function Home() {
   const [offlineVisionReady, setOfflineVisionReady] = useState(false);
   const [offlineVisionDownloading, setOfflineVisionDownloading] = useState(false);
   const [offlineVisionProgress, setOfflineVisionProgress] = useState(0);
+  const [updateCheckBusy, setUpdateCheckBusy] = useState(false);
 
   useSpeechRecognitionEvent('start', () => {
     if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
@@ -218,12 +221,35 @@ export default function Home() {
 
   useEffect(() => { if (token) void loadConversations(token); }, [token]);
 
+  useEffect(() => { void checkForUpdates(false); }, []);
+
   useEffect(() => {
     let active = true;
     void getOfflineVisionModelStatus().then((status) => { if (active) setOfflineVisionReady(status.ready); }).catch(() => {});
     return () => { active = false; };
   }, []);
 
+  async function checkForUpdates(showResult = false) {
+    if (updateCheckBusy) return;
+    setUpdateCheckBusy(true);
+    try {
+      const installedBuild = Number(Constants.nativeBuildVersion || 0);
+      const update = await fetchLatestAppUpdate(installedBuild);
+      if (update.available) {
+        const notes = update.releaseNotes.replace(/https?:\\/\\/\\S+/g, '').trim().slice(0, 420);
+        Alert.alert('NepGPT update available', 'Version ' + update.latestBuild + ' is ready. You have build ' + installedBuild + '.' + (notes ? '\\n\\nRelease notes: ' + notes : ''), [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Download APK', onPress: () => { void Linking.openURL(update.downloadUrl); } },
+        ]);
+      } else if (showResult) {
+        Alert.alert('NepGPT is up to date', 'You are using the latest available APK (build ' + update.latestBuild + ').');
+      }
+    } catch (err) {
+      if (showResult) Alert.alert('Update check failed', err instanceof Error ? err.message : 'Could not check for updates. Please try again.');
+    } finally {
+      setUpdateCheckBusy(false);
+    }
+  }
   async function installOfflineVisionModel() {
     if (offlineVisionDownloading || offlineVisionReady) return;
     setOfflineVisionDownloading(true); setOfflineVisionProgress(0); setError('');
@@ -723,6 +749,7 @@ export default function Home() {
             )} />
             <View style={{ borderTopWidth: 1, borderTopColor: '#343434', paddingTop: 13, gap: 12 }}>
               <Pressable onPress={() => { setShowSidebar(false); setShowVoiceLanguages(true); }}><Text style={{ color: '#d4d4d8' }}>Voice language · {voiceLanguage}</Text></Pressable>
+              <Pressable onPress={() => void checkForUpdates(true)} disabled={updateCheckBusy}><Text style={{ color: '#d4d4d8' }}>{updateCheckBusy ? 'Checking for updates…' : '↻ Check for Updates'}</Text></Pressable>
               <Pressable onPress={() => { setShowSidebar(false); void signOut(); }}><Text style={{ color: '#fca5a5' }}>Sign out</Text></Pressable>
             </View>
           </View>
