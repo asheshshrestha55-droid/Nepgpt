@@ -113,6 +113,7 @@ async function initializeVisionContext(): Promise<LocalLlamaContext> {
     model: files.model,
     n_ctx: 2048,
     n_batch: 128,
+    n_threads: 4,
     n_gpu_layers: 0,
     ctx_shift: false,
   });
@@ -178,7 +179,7 @@ async function runLocalCompletion(
 ): Promise<string> {
   let generatedTokens = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const generation = context.completion(params, (data) => {
+  const generation = context.completion({ ...params, n_threads: params.n_threads ?? 4 }, (data) => {
     if (data.token) {
       generatedTokens += 1;
       onProgress?.(generatedTokens);
