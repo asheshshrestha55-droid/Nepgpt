@@ -75,7 +75,7 @@ export async function generateCommunityImage(
   while (Date.now() - startedAt < 5 * 60_000) {
     await new Promise(resolve => setTimeout(resolve, 4_000));
     const response = await fetch(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
-      headers: { 'Client-Agent': CLIENT_AGENT },
+      headers: { 'Client-Agent': CLIENT_AGENT, apikey: ANONYMOUS_API_KEY },
       signal: createTimeoutSignal(20_000),
     });
     const status = await readJson(response);
@@ -86,7 +86,7 @@ export async function generateCommunityImage(
     onProgress(queue + eta);
     if (status.done) {
       const completed = await readJson(await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
-        headers: { 'Client-Agent': CLIENT_AGENT },
+        headers: { 'Client-Agent': CLIENT_AGENT, apikey: ANONYMOUS_API_KEY },
         signal: createTimeoutSignal(30_000),
       }));
       const generation = Array.isArray(completed.generations) ? completed.generations.find((item: any) => typeof item.img === 'string') : null;
