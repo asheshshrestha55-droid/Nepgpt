@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
+import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
 import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
@@ -413,7 +414,15 @@ export default function Home() {
           speakReply(basicLocalAnswer);
           return;
         }
-        if (!offlineVisionReady) throw new Error(`Basic arithmetic works offline. For general questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) first.`);
+        if (!offlineVisionReady) {
+          const knowledgeReply = answerOfflineKnowledgeQuestion(value);
+          if (knowledgeReply) {
+            setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: knowledgeReply }]);
+            speakReply(knowledgeReply);
+            return;
+          }
+          throw new Error(`Basic arithmetic and the built-in knowledge library work offline. For broader questions, download the advanced offline model (${OFFLINE_VISION_MODEL_SIZE_LABEL}) first.`);
+        }
         const offlineReply = await answerTextWithOfflineVision(value);
         setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: offlineReply }]);
         speakReply(offlineReply);
