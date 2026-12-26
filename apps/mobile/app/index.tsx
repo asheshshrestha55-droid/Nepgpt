@@ -774,9 +774,9 @@ export default function Home() {
             {([
               ['document', '📄 Write a document'],
               ['code', '💻 Generate code'],
-              ['presentation', '📊 Create a presentation'],
-              ['spreadsheet', '▦ Create a spreadsheet (CSV)'],
-              ['diagram', '◇ Create a diagram (Mermaid)'],
+              ['presentation', '📊 Create a presentation (PPTX / PDF)'],
+              ['spreadsheet', '▦ Create a spreadsheet (CSV / XLSX)'],
+              ['diagram', '◇ Create a diagram (Mermaid source)'],
             ] as const).map(([kind, label]) => (
               <Pressable key={kind} onPress={() => startCreateAction(kind)} style={{ padding: 14, borderRadius: 12, backgroundColor: '#2b2b2b', marginBottom: 7 }}><Text style={{ color: '#e4e4e7', fontWeight: '600' }}>{label}</Text></Pressable>
             ))}
