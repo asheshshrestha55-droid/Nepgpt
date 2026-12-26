@@ -329,14 +329,25 @@ export default function Home() {
   async function startListening() {
     if (isListening || voiceStarting) return;
     setVoiceError(''); setError(''); setVoiceStarting(true);
+    const requiresOfflineSpeech = chatMode === 'offline';
     try {
+      if (requiresOfflineSpeech && !ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+        setVoiceStarting(false);
+        setVoiceError('This phone does not support offline speech recognition. You can still type questions in Offline mode.');
+        return;
+      }
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
         setVoiceStarting(false);
-        setVoiceError('Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
+        setVoiceError(requiresOfflineSpeech
+          ? 'Offline speech recognition is not available on this phone. You can still type questions in Offline mode.'
+          : 'Speech recognition is not available. Enable Google Speech Services or another speech service on this phone.');
         return;
       }
       await withDeadline(Promise.resolve(Speech.stop()), 5_000, 'Audio service did not stop. Please try again.');
-      const permission = await withDeadline(ExpoSpeechRecognitionModule.requestPermissionsAsync(), 15_000, 'Microphone permission request timed out. Check Android app permissions and try again.');
+      const permissionRequest = requiresOfflineSpeech
+        ? ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync()
+        : ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      const permission = await withDeadline(permissionRequest, 15_000, 'Microphone permission request timed out. Check Android app permissions and try again.');
       if (!permission.granted) {
         setVoiceStarting(false);
         setVoiceError('Microphone permission is required. Allow it in your phone settings to use voice input.');
@@ -345,14 +356,19 @@ export default function Home() {
       if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
       voiceStartTimer.current = setTimeout(() => {
         voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
-        setVoiceError('The microphone did not start. Check microphone permission and Google Speech Services, then try again.');
+        setVoiceError(requiresOfflineSpeech
+          ? `Offline speech recognition for ${voiceLanguage} did not start. Check that this language's offline speech pack is installed. You can still type offline.`
+          : 'The microphone did not start. Check microphone permission and Google Speech Services, then try again.');
         ExpoSpeechRecognitionModule.abort();
       }, 10_000);
-      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true });
+      ExpoSpeechRecognitionModule.start({ lang: voiceLanguage, interimResults: true, continuous: false, maxAlternatives: 1, addsPunctuation: true, requiresOnDeviceRecognition: requiresOfflineSpeech });
     } catch (err) {
       if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
       voiceStartTimer.current = null; setVoiceStarting(false); setIsListening(false);
-      setVoiceError(err instanceof Error ? err.message : 'Could not access the microphone. Check app permissions and try again.');
+      const detail = err instanceof Error ? err.message : 'Could not access the microphone. Check app permissions and try again.';
+      setVoiceError(requiresOfflineSpeech && /not-allowed|language-not-supported|service-not-allowed|network/i.test(detail)
+        ? `Offline speech recognition for ${voiceLanguage} is unavailable or its language pack is not installed. Connect once to install the offline speech pack, then try again. You can still type offline.`
+        : detail);
     }
   }
 
