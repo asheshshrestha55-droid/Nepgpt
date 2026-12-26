@@ -9,7 +9,8 @@
     "ios": "expo start --ios",
     "test:offline-photo": "node --experimental-strip-types --test src/offlinePhotoSolver.test.mjs",
     "test:offline-knowledge": "node --experimental-strip-types --test src/offlineKnowledge.test.mjs",
-    "test:mobile-interactions": "node --test scripts/mobile-interactions.test.mjs"
+    "test:mobile-interactions": "node --test scripts/mobile-interactions.test.mjs",
+    "test:offline-accuracy": "node --experimental-strip-types --test src/offlineAccuracyBenchmark.test.mjs"
   },
   "dependencies": {
     "expo": "~53.0.0",
