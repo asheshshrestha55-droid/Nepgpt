@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { SafeAreaView, View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
+import { View, Text, TextInput, Pressable, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Linking, ScrollView, Image, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
@@ -17,6 +18,7 @@ type VoiceLanguage = { code: string; label: string };
 const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com').replace(/\/$/, '');
 const TOKEN_KEY = 'nepgpt_session_token';
 const COOKIE_KEY = 'nepgpt_session_cookie';
+const VOICE_REPLIES_KEY = 'nepgpt_voice_replies_enabled';
 const REQUIRED_VOICE_LANGUAGES: VoiceLanguage[] = [
   { code: 'ne-NP', label: 'नेपाली' },
   { code: 'hi-IN', label: 'हिन्दी' },
@@ -115,6 +117,7 @@ export default function Home() {
   const [voiceLanguage, setVoiceLanguage] = useState('en-US');
   const [voiceLanguages, setVoiceLanguages] = useState<VoiceLanguage[]>(REQUIRED_VOICE_LANGUAGES);
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(true);
+  const [voicePreferenceReady, setVoicePreferenceReady] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceError, setVoiceError] = useState('');
@@ -162,6 +165,17 @@ export default function Home() {
       setVoiceError(`${explanation}${detail}`);
     }
   });
+
+  useEffect(() => {
+    let active = true;
+    void SecureStore.getItemAsync(VOICE_REPLIES_KEY).then((saved) => {
+      if (!active) return;
+      setVoiceRepliesEnabled(saved === null ? true : saved === 'true');
+    }).catch(() => {
+      // Keep the default enabled state if secure storage is temporarily unavailable.
+    }).finally(() => { if (active) setVoicePreferenceReady(true); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -340,8 +354,16 @@ export default function Home() {
     }
   }
 
+  function setVoiceRepliesPreference(enabled: boolean) {
+    setVoiceRepliesEnabled(enabled);
+    if (!enabled) void Speech.stop();
+    void SecureStore.setItemAsync(VOICE_REPLIES_KEY, String(enabled)).catch(() => {
+      setVoiceError('Could not save the speaker preference. Please try again.');
+    });
+  }
+
   function speakReply(reply: string) {
-    if (!voiceRepliesEnabled || !reply?.trim()) return;
+    if (!voicePreferenceReady || !voiceRepliesEnabled || !reply?.trim()) return;
     void Speech.stop();
     Speech.speak(reply, {
       language: voiceLanguage,
@@ -460,11 +482,11 @@ export default function Home() {
     void Speech.stop();
   }
 
-  if (!authReady) return <SafeAreaView style={{ flex: 1, backgroundColor: '#101014', justifyContent: 'center' }}><ActivityIndicator color="#ffffff" /></SafeAreaView>;
+  if (!authReady) return <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#101014', justifyContent: 'center' }}><ActivityIndicator color="#ffffff" /></SafeAreaView>;
 
   if (!token) return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#101014' }}>
-      <StatusBar style="light" />
+    <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#101014' }}>
+      <StatusBar style="light" backgroundColor="#212121" translucent={false} />
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', padding: 26 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#25252b', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 }}>
           <Text style={{ color: '#fff', fontSize: 30, fontWeight: '700' }}>✦</Text>
@@ -486,10 +508,10 @@ export default function Home() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#212121' }}>
+    <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#212121' }}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ height: 58, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#303030' }}>
+      <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={{ minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#303030' }}>
           <Pressable onPress={() => setShowSidebar(true)} accessibilityRole="button" accessibilityLabel="Open chat history" style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 }}>
             <Text style={{ color: '#f4f4f5', fontSize: 25 }}>☰</Text>
           </Pressable>
@@ -503,7 +525,7 @@ export default function Home() {
         </View>
 
         {messages.length === 0 ? (
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 40 }}>
+          <View style={{ flex: 1, minHeight: 0, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 24 }}>
             <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: '#303030', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
               <Text style={{ color: '#fff', fontSize: 29 }}>✦</Text>
             </View>
@@ -538,7 +560,7 @@ export default function Home() {
                       <Text style={{ color: '#f4f4f5', fontWeight: '700' }}>NepGPT</Text>
                     </View>
                     <Text selectable style={{ color: '#e4e4e7', lineHeight: 24, fontSize: 15 }}>{item.content}</Text>
-                    <Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 11, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 15, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 12 }}>▶ Listen</Text></Pressable>
+                    <Pressable onPress={() => speakReply(item.content)} disabled={!voicePreferenceReady || !voiceRepliesEnabled} accessibilityState={{ disabled: !voicePreferenceReady || !voiceRepliesEnabled }} style={{ alignSelf: 'flex-start', marginTop: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 15, backgroundColor: '#303030', opacity: voiceRepliesEnabled && voicePreferenceReady ? 1 : 0.45 }}><Text style={{ color: '#d4d4d8', fontSize: 12 }}>▶ Listen</Text></Pressable>
                   </View>
                 )}
               </View>
@@ -564,12 +586,12 @@ export default function Home() {
           </Pressable>
         )}
 
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 5 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, backgroundColor: '#303030', borderRadius: 27, paddingHorizontal: 9, paddingVertical: 8, borderWidth: 1, borderColor: '#454545' }}>
-            <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#e4e4e7', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
-            <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT" placeholderTextColor="#a1a1aa" multiline style={{ flex: 1, color: '#fff', paddingHorizontal: 3, paddingTop: 9, paddingBottom: 8, maxHeight: 115, fontSize: 15 }} />
-            <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#6b2738' : 'transparent' }}><Text style={{ color: '#f4f4f5', fontSize: 19 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
-            <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: busy || (!text.trim() && !attachment) ? '#55555b' : '#f4f4f5' }}>
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#303030', borderRadius: 27, paddingHorizontal: 8, paddingVertical: 7, borderWidth: 1, borderColor: '#454545' }}>
+            <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#e4e4e7', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
+            <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT" placeholderTextColor="#a1a1aa" multiline textAlignVertical="center" scrollEnabled style={{ flex: 1, minHeight: 42, color: '#fff', paddingHorizontal: 3, paddingTop: 8, paddingBottom: 8, maxHeight: 120, fontSize: 15 }} />
+            <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#6b2738' : 'transparent' }}><Text style={{ color: '#f4f4f5', fontSize: 19 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
+            <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: busy || (!text.trim() && !attachment) ? '#55555b' : '#f4f4f5' }}>
               <Text style={{ color: '#171717', fontSize: 20, fontWeight: '900' }}>{busy ? '…' : '↑'}</Text>
             </Pressable>
           </View>
@@ -577,7 +599,7 @@ export default function Home() {
             <Pressable onPress={() => setChatMode(chatMode === 'online' ? 'offline' : 'online')}><Text style={{ color: '#a1a1aa', fontSize: 11 }}>{chatMode === 'online' ? '☁ Online mode' : '◉ Offline mode'} · tap to switch</Text></Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityRole="button" accessibilityLabel="Choose voice language"><Text style={{ color: '#a1a1aa', fontSize: 12 }}>文A {voiceLanguage}</Text></Pressable>
-              <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityRole="button" accessibilityLabel="Toggle spoken replies"><Text style={{ color: '#a1a1aa', fontSize: 15 }}>{voiceRepliesEnabled ? '◖))' : '◖'}</Text></Pressable>
+              <Pressable onPress={() => setVoiceRepliesPreference(!voiceRepliesEnabled)} accessibilityRole="switch" accessibilityState={{ checked: voiceRepliesEnabled, disabled: !voicePreferenceReady }} accessibilityLabel={voiceRepliesEnabled ? 'Speaker on. Turn spoken replies off' : 'Speaker off. Turn spoken replies on'} disabled={!voicePreferenceReady} hitSlop={6} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: voiceRepliesEnabled ? '#3a3a3a' : '#262626', opacity: voicePreferenceReady ? 1 : 0.55 }}><Text style={{ color: voiceRepliesEnabled ? '#f4f4f5' : '#a1a1aa', fontSize: 19 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
             </View>
           </View>
           {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
