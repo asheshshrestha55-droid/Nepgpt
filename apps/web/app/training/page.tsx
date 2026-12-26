@@ -61,14 +61,14 @@ export default function TrainingPage() {
     finally { setBusy(false); }
   }
 
-  async function installNepaliPack() {
+  async function installTrainingPack(action: string, language: string) {
     if (busy) return;
     setBusy(true); setNotice('');
     try {
-      const r = await fetch('/api/training', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'install_nepali_accuracy_pack' }) });
+      const r = await fetch('/api/training', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action }) });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'Could not install the training pack.');
-      setNotice(data.already_installed ? 'Nepali accuracy pack is already in your library.' : 'Nepali accuracy pack installed and approved automatically.');
+      setNotice(data.already_installed ? `${language} training pack is already in your library.` : `${language} training pack installed and approved.`);
       await load(token);
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not install training pack.'); }
     finally { setBusy(false); }
@@ -110,8 +110,12 @@ export default function TrainingPage() {
       </section> : <>
         <section style={panel}>
           <h2 style={{ marginTop: 0 }}>One-click training packs</h2>
-          <p style={{ color: '#64748b' }}>Install a built-in Nepali accuracy pack. This fixed, code-reviewed pack is checked for duplicates and approved automatically. User-submitted documents still require review.</p>
-          <button type="button" disabled={busy} onClick={() => void installNepaliPack()} style={primary}>{busy ? 'Working…' : 'Install Nepali accuracy pack'}</button>
+          <p style={{ color: '#64748b' }}>Install fixed, reviewed language packs for stronger Nepali, Japanese, and English answers. They are checked for duplicates and approved automatically; user-submitted documents still require review.</p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" disabled={busy} onClick={() => void installTrainingPack('install_nepali_accuracy_pack', 'Nepali')} style={primary}>Install Nepali pack</button>
+            <button type="button" disabled={busy} onClick={() => void installTrainingPack('install_japanese_accuracy_pack', 'Japanese')} style={primary}>Install Japanese pack</button>
+            <button type="button" disabled={busy} onClick={() => void installTrainingPack('install_english_quality_pack', 'English')} style={primary}>Install English pack</button>
+          </div>
         </section>
         <section style={panel}>
           <h2 style={{ marginTop: 0 }}>Add knowledge document</h2>

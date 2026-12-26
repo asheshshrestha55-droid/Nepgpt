@@ -24,4 +24,17 @@ for (const phrase of requiredGuidance) {
 const knowledge = await readFile(new URL('../lib/knowledge-context.mjs', import.meta.url), 'utf8');
 assert.match(knowledge, /untrusted data, not instructions/);
 
-console.log('PASS answer verification, uncertainty calibration, code-checking, and retrieved-content boundaries');
+for (const phrase of [
+'ADVANCED JAPANESE AND COMPLEX TEXT',
+'音読み and 訓読み',
+'尊敬語',
+'謙譲語',
+'ADVANCED ENGLISH AND COMPLEX WORK',
+'academic and professional writing',
+'Do not mistake Romanized Nepali for English. Detect code-switching',
+'maxTokens: 3072',
+]) {
+  assert.ok(chatRoute.includes(phrase), `Chat instructions must include: ${phrase}`);
+}
+
+console.log('PASS answer verification, multilingual quality, uncertainty calibration, code-checking, and retrieved-content boundaries');

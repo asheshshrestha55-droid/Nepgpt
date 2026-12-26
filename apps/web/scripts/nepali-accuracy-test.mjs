@@ -8,6 +8,13 @@ const trainingRoute = await readFile(new URL('../app/api/training/route.ts', imp
 const chatRoute = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
 
 const required = [
+  'Japanese Language Accuracy and Advanced Grammar',
+  'Advanced English Writing and Reasoning',
+  'install_japanese_accuracy_pack',
+  'install_english_quality_pack',
+  '音読み',
+  '謙譲語',
+  'US, UK, or another English convention',
   'अ, आ, इ, ई, उ, ऊ, ऋ, ए, ऐ, ओ, औ',
   'औषधि',
   'पढेँ',
@@ -48,6 +55,8 @@ for (const phrase of promptRequirements) {
 // Ensure the fixed pack is the only content auto-approved by the installer;
 // ordinary user-submitted training documents must remain pending review.
 assert.match(trainingRoute, /body\.action === 'install_nepali_accuracy_pack'/);
+assert.match(trainingRoute, /body\.action === 'install_japanese_accuracy_pack'/);
+assert.match(trainingRoute, /body\.action === 'install_english_quality_pack'/);
 assert.match(trainingRoute, /VALUES \(\$\{title\}, \$\{category\}, \$\{language\}, \$\{content\}, \$\{sourceUrl \|\| null\}, \$\{license \|\| null\}, 'pending'\)/);
 assert.match(trainingRoute, /\$\{nepaliAccuracyPack\.content\}.*'approved'/s);
 

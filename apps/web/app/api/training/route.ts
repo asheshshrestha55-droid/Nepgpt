@@ -40,6 +40,62 @@ Examples:
 Treat this as a focused educational reference, not as a substitute for context-sensitive grammar judgment.`
 };
 
+const japaneseAccuracyPack = {
+  title: 'Japanese Language Accuracy and Advanced Grammar',
+  category: 'Education and science',
+  language: 'Japanese',
+  license: 'Original AI-generated educational content',
+  content: `# Japanese Language Accuracy and Advanced Grammar
+
+Use these principles for Japanese explanations, translation, and study help.
+
+1. Keep hiragana, katakana, kanji, and romaji distinct. Do not replace Japanese script with romaji unless requested.
+2. A kanji may have multiple readings. Explain the reading in the actual word or sentence; distinguish 音読み (on'yomi) and 訓読み (kun'yomi) when useful.
+3. Explain particles by context. は often marks a topic or contrast; が often marks a subject or identifies new/focused information. Neither has one universal English equivalent.
+4. に and で have different functions. に can mark a destination, time, recipient, or location of existence; で commonly marks the place or means of an action. Check the sentence before explaining.
+5. Distinguish polite 丁寧語, respectful 尊敬語, and humble 謙譲語. Choose register for the relationship and situation.
+6. Explain verb tense and aspect carefully. ている can describe an ongoing action, a resulting state, or a habitual action depending on the verb and context.
+7. Preserve long vowels, small っ, and ん in kana and transliteration. Do not omit them in pronunciation guidance.
+8. Distinguish literal translation from natural translation. Preserve tone, implied subjects, politeness, names, numbers, and paragraph structure.
+9. For grammar multiple-choice questions, explain why the correct option fits and why plausible alternatives do not.
+10. For difficult kanji, give a reading and meaning in context; do not invent readings, etymologies, or pitch-accent claims.
+11. Use furigana when it helps the learner, especially at beginner levels; avoid unnecessary annotation in fluent prose.
+12. State when an interpretation depends on context, dialect, or missing surrounding text.
+
+Examples:
+- 私は学生です。 — 私 marks the topic; は is not simply a word meaning “I”.
+- 図書館で勉強します。 — で marks the place where the action occurs.
+- 東京に住んでいます。 — に marks the location of residence.
+- 雨が降っています。 — ている describes an ongoing event.
+
+Adapt explanations to the learner's level (beginner through advanced/JLPT N1).`
+};
+
+const englishQualityPack = {
+  title: 'Advanced English Writing and Reasoning',
+  category: 'Education and science',
+  language: 'English',
+  license: 'Original AI-generated educational content',
+  content: `# Advanced English Writing and Reasoning
+
+Use these principles for English language, writing, and complex tasks.
+
+1. Preserve meaning and the writer's voice when editing. Do not rewrite correct sentences merely to impose a personal style.
+2. Distinguish grammar, spelling, punctuation, clarity, tone, and style; identify which kind of issue is present.
+3. Follow the requested variety (US, UK, or another English convention) consistently.
+4. Explain difficult grammar with the sentence's actual context; avoid claiming that a rule has no exceptions when it does.
+5. For academic writing, make claims precise, connect evidence to conclusions, and never invent sources, quotations, or page numbers.
+6. For professional writing, match the audience and purpose while keeping language clear, respectful, and concise.
+7. For complex questions, separate facts, assumptions, interpretations, and unknowns.
+8. For multi-part instructions, track every requested output and constraint so none are silently omitted.
+9. For summaries, preserve the source's qualifications, uncertainty, and opposing views.
+10. For mathematics and technical work, show auditable steps, define assumptions, and check calculations, units, and edge cases.
+11. When correcting a sentence, provide the corrected version and a brief explanation of the actual error.
+12. If multiple phrasings are valid, explain the difference in tone or emphasis rather than labeling one universally wrong.
+
+Adapt depth and vocabulary to the user's level and requested format.`
+};
+
 export async function GET(request: NextRequest) {
   if (!isTrainingAuthorized(request)) return denied();
   try {
@@ -77,6 +133,30 @@ export async function POST(request: NextRequest) {
         INSERT INTO knowledge_documents (title, category, language, content, source_url, license, review_status)
         VALUES (${nepaliAccuracyPack.title}, ${nepaliAccuracyPack.category}, ${nepaliAccuracyPack.language},
           ${nepaliAccuracyPack.content}, NULL, ${nepaliAccuracyPack.license}, 'approved')
+        RETURNING id, title, category, language, review_status, created_at
+      `;
+      return Response.json({ document: rows[0], installed: true }, { status: 201 });
+    }
+
+    const extraPack = body.action === 'install_japanese_accuracy_pack'
+      ? japaneseAccuracyPack
+      : body.action === 'install_english_quality_pack'
+        ? englishQualityPack
+        : null;
+    if (extraPack) {
+      const sql = getDatabase();
+      const existing = await sql`
+        SELECT id, title, review_status FROM knowledge_documents
+        WHERE title = ${extraPack.title}
+          AND category = ${extraPack.category}
+          AND language = ${extraPack.language}
+        ORDER BY created_at DESC LIMIT 1
+      `;
+      if (existing.length) return Response.json({ document: existing[0], already_installed: true });
+      const rows = await sql`
+        INSERT INTO knowledge_documents (title, category, language, content, source_url, license, review_status)
+        VALUES (${extraPack.title}, ${extraPack.category}, ${extraPack.language},
+          ${extraPack.content}, NULL, ${extraPack.license}, 'approved')
         RETURNING id, title, category, language, review_status, created_at
       `;
       return Response.json({ document: rows[0], installed: true }, { status: 201 });
