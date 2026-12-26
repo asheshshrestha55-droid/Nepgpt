@@ -339,6 +339,7 @@ export default function Home() {
       diagram: 'Create a clear Mermaid diagram for: Return only valid Mermaid code in a fenced code block.',
     };
     setShowCreateMenu(false);
+    setChatMode('online');
     setText(prompts[kind]);
   }
 
@@ -743,7 +744,7 @@ export default function Home() {
           <Pressable style={{ flex: 1 }} onPress={() => setShowImageGenerator(false)} accessibilityLabel="Close image generator" />
           <View style={{ backgroundColor: '#202020', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, borderWidth: 1, borderColor: '#454545' }}>
             <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', marginBottom: 8 }}>Create an image</Text>
-            <Text style={{ color: '#d4d4d8', fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Free community-powered generation. Anonymous prompts and image metadata may be shared with the service's research partners. Do not include private or identifying information. Queue times and availability vary.</Text>
+            <Text style={{ color: '#d4d4d8', fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Free community-powered generation. Anonymous prompts and image metadata are shared with the service's research partner, LAION. Do not include private or identifying information. Queue times and availability vary.</Text>
             <TextInput value={imagePrompt} onChangeText={setImagePrompt} multiline placeholder="Describe the image you want…" placeholderTextColor="#888" textAlignVertical="top" style={{ minHeight: 110, maxHeight: 170, color: '#fff', backgroundColor: '#303030', borderRadius: 13, padding: 14, marginBottom: 12 }} />
             <Pressable onPress={() => void createImage()} disabled={!imagePrompt.trim() || busy} style={{ padding: 15, borderRadius: 14, backgroundColor: '#f4f4f5', alignItems: 'center', opacity: !imagePrompt.trim() || busy ? 0.5 : 1 }}><Text style={{ color: '#171717', fontWeight: '800' }}>Generate image</Text></Pressable>
             <Pressable onPress={() => setShowImageGenerator(false)} style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: '#d4d4d8', fontWeight: '700' }}>Cancel</Text></Pressable>
