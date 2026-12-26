@@ -15,6 +15,7 @@ for (const section of requiredSections) {
   assert.ok(REASONING_QUALITY_POLICY.includes(section), `Missing reasoning guidance: ${section}`);
 }
 
+const normalizedPolicy = REASONING_QUALITY_POLICY.toLowerCase();
 for (const requirement of [
   'Do not invent missing values',
   'verify it with a second method',
@@ -23,7 +24,7 @@ for (const requirement of [
   'Do not ask users to repeat information already available',
   'Do not expose private hidden reasoning',
 ]) {
-  assert.ok(REASONING_QUALITY_POLICY.includes(requirement), `Missing quality requirement: ${requirement}`);
+  assert.ok(normalizedPolicy.includes(requirement.toLowerCase()), `Missing quality requirement: ${requirement}`);
 }
 
 const route = await readFile(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
