@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
+
       - name: Publish OTA update to EAS
         if: ${{ env.EXPO_TOKEN != '' }}
         working-directory: apps/mobile
