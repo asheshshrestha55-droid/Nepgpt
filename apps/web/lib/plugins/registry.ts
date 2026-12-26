@@ -40,7 +40,7 @@ export function createEnabledPluginTools(pluginIds: string[]) {
       description: 'Evaluate a basic arithmetic expression exactly. Use for calculations instead of guessing. Supports +, -, *, /, ^, decimals, and parentheses.',
       parameters: z.object({
         expression: z.string().max(200).describe('The arithmetic expression to evaluate, without prose.'),
-      }),
+      }).strict(),
       execute: async ({ expression }: { expression: string }) => {
         const result = evaluateExpression(expression);
         return result === null
@@ -55,7 +55,7 @@ export function createEnabledPluginTools(pluginIds: string[]) {
       description: 'Search NepGPT approved knowledge-library documents for relevant facts, language notes, or study material. Use this when the answer needs stored reference material.',
       parameters: z.object({
         query: z.string().min(2).max(500).describe('A concise search phrase.'),
-      }),
+      }).strict(),
       execute: async ({ query }: { query: string }) => {
         const documents = await searchStoredKnowledge(query, 4);
         return {
