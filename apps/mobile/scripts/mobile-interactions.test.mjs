@@ -44,6 +44,22 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
   });
+
+  it('exposes generation tools from the existing chat composer without a separate mode', () => {
+    assert.match(source, /accessibilityLabel="Open creation tools"/);
+    assert.match(source, /Create with NepGPT/);
+    assert.match(source, /Create an image/);
+    assert.match(source, /Write a document/);
+    assert.match(source, /Generate code/);
+    assert.match(source, /Create a presentation/);
+    assert.match(source, /Create a spreadsheet/);
+    assert.match(source, /Create a diagram/);
+    assert.match(source, /generateCommunityImage/);
+    assert.match(source, /shareGeneratedPdf/);
+    assert.match(source, /shareGeneratedText/);
+    assert.match(source, /research partner, LAION/);
+  });
+
   it('uses one bounded wake-up request and bounds the chat request', () => {
     assert.doesNotMatch(source, /healthTimeout = setTimeout\(\(\) => healthController\.abort\(\), 90_000\)/);
     assert.match(source, /controller\.abort\(\), 12_000/);
