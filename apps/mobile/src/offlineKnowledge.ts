@@ -172,6 +172,15 @@ function tokenize(value: string): string[] {
   return output;
 }
 
+const QUERY_STOP_WORDS = new Set([
+  'a', 'an', 'the', 'is', 'are', 'was', 'were', 'what', 'how', 'why', 'who', 'when', 'where',
+  'tell', 'me', 'about', 'please', 'explain', 'give', 'show', 'of', 'in', 'on', 'to', 'for',
+  'with', 'and', 'or', 'but', 'this', 'that', 'it', 'my', 'your', 'new', 'fact', 'not',
+  'के', 'में', 'है', 'हैं', 'का', 'की', 'को', 'और', 'क्या', 'क्यों',
+  'र', 'छ', 'छन्', 'हो', 'मा', 'लाई', 'बाट',
+  'の', 'と', 'は', 'が', 'を', 'に', 'で', 'です', 'ます',
+]);
+
 function detectLanguage(query: string): OfflineKnowledgeLanguage | null {
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)) return 'ja';
   if (/[\p{Script=Devanagari}]/u.test(query)) {
@@ -184,7 +193,7 @@ function detectLanguage(query: string): OfflineKnowledgeLanguage | null {
 
 export function searchOfflineKnowledge(query: string, limit = 3): OfflineKnowledgeDocument[] {
   const normalized = query.normalize('NFKC').toLocaleLowerCase().trim().slice(0, 500);
-  const queryTerms = [...new Set(tokenize(normalized))];
+  const queryTerms = [...new Set(tokenize(normalized).filter((term) => !QUERY_STOP_WORDS.has(term)))];
   const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.min(5, Math.floor(limit))) : 3;
   if (!normalized || !queryTerms.length || safeLimit === 0) return [];
   const language = detectLanguage(query);
