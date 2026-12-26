@@ -29,10 +29,10 @@ describe('offline arithmetic solver', () => {
   });
 
   it('understands Devanagari digits and Nepali/Hindi percentage phrasing', () => {
-    assert.deepEqual(extractArithmeticAnswers('१२ + ३\n८० को २५ प्रतिशत\n80 का 25 प्रतिशत'), [
+    assert.deepEqual(extractArithmeticAnswers('१२ + ३\n८० को २५ प्रतिशत\n80 का 10 प्रतिशत'), [
       { expression: '12 + 3', answer: 15 },
       { expression: '25% of 80', answer: 20 },
-      { expression: '25% of 80', answer: 20 },
+      { expression: '10% of 80', answer: 8 },
     ]);
   });
 
