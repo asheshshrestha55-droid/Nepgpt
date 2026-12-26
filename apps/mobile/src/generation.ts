@@ -20,6 +20,16 @@ function imageDataUri(value: string): string {
   return 'data:' + mime + ';base64,' + value;
 }
 
+async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readJson(response: Response): Promise<any> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -68,10 +78,9 @@ export async function generateCommunityImage(
   const startedAt = Date.now();
   while (Date.now() - startedAt < 5 * 60_000) {
     await new Promise(resolve => setTimeout(resolve, 4_000));
-    const response = await fetch(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
+    const response = await fetchWithTimeout(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
       headers: { 'Client-Agent': CLIENT_AGENT },
-      signal: AbortSignal.timeout(20_000),
-    });
+    }, 20_000);
     const status = await readJson(response);
     if (status.faulted) throw new Error('The community image worker could not complete this request. Please try again.');
     if (status.is_possible === false) throw new Error('No available community worker can create this image right now. Try again later.');
@@ -79,10 +88,9 @@ export async function generateCommunityImage(
     const eta = typeof status.wait_time === 'number' && status.wait_time > 0 ? ' Estimated wait: about ' + Math.ceil(status.wait_time / 60) + ' min.' : '';
     onProgress(queue + eta);
     if (status.done) {
-      const completed = await readJson(await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
+      const completed = await readJson(await fetchWithTimeout(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
         headers: { 'Client-Agent': CLIENT_AGENT },
-        signal: AbortSignal.timeout(30_000),
-      }));
+      }, 30_000));
       const generation = Array.isArray(completed.generations) ? completed.generations.find((item: any) => typeof item.img === 'string') : null;
       if (generation && generation.img) return imageDataUri(generation.img);
       throw new Error('The image request finished without returning an image.');
