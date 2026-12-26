@@ -65,19 +65,25 @@ export async function generateCommunityImage(
   const startedAt = Date.now();
   while (Date.now() - startedAt < 5 * 60_000) {
     await new Promise(resolve => setTimeout(resolve, 4_000));
-    const response = await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
+    const response = await fetch(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
       headers: { 'Client-Agent': CLIENT_AGENT },
       signal: AbortSignal.timeout(20_000),
     });
     const status = await readJson(response);
     if (status.faulted) throw new Error('The community image worker could not complete this request. Please try again.');
-    const generation = Array.isArray(status.generations) ? status.generations.find((item: any) => typeof item.img === 'string') : null;
-    if (generation && generation.img) return imageDataUri(generation.img);
     if (status.is_possible === false) throw new Error('No available community worker can create this image right now. Try again later.');
     const queue = typeof status.queue_position === 'number' ? 'Queue position: ' + status.queue_position + '.' : 'Waiting for a volunteer image worker.';
     const eta = typeof status.wait_time === 'number' && status.wait_time > 0 ? ' Estimated wait: about ' + Math.ceil(status.wait_time / 60) + ' min.' : '';
     onProgress(queue + eta);
-    if (status.done) throw new Error('The image request finished without returning an image.');
+    if (status.done) {
+      const completed = await readJson(await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
+        headers: { 'Client-Agent': CLIENT_AGENT },
+        signal: AbortSignal.timeout(30_000),
+      }));
+      const generation = Array.isArray(completed.generations) ? completed.generations.find((item: any) => typeof item.img === 'string') : null;
+      if (generation && generation.img) return imageDataUri(generation.img);
+      throw new Error('The image request finished without returning an image.');
+    }
   }
   throw new Error('Image generation is taking longer than expected. The community queue may be busy; try again later.');
 }
