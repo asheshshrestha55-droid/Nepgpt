@@ -19,6 +19,21 @@ const cases = [
   { query: 'nepali matra vowel', expected: 'nepali-script-and-vowels' },
   { query: 'Nepali swor ra matra', expected: 'nepali-script-and-vowels' },
   { query: 'byanjan barakhari akshar', expected: 'nepali-script-and-vowels' },
+  { query: 'solve a quadratic equation and explain algebra', expected: 'algebra-and-functions' },
+  { query: 'Pythagorean theorem and trigonometry sine cosine', expected: 'geometry-and-trigonometry' },
+  { query: 'mean median probability and sample bias', expected: 'statistics-and-probability' },
+  { query: 'Newton second law force acceleration momentum', expected: 'physics-mechanics-and-energy' },
+  { query: 'Ohms law voltage current parallel circuit', expected: 'electricity-and-waves' },
+  { query: 'atoms ions covalent bonding balance reaction', expected: 'chemistry-atoms-bonds-and-reactions' },
+  { query: 'moles molarity acid base pH stoichiometry', expected: 'chemistry-moles-and-acids' },
+  { query: 'DNA genes cells natural selection evolution', expected: 'biology-cells-and-genetics' },
+  { query: 'ecosystem food web photosynthesis biodiversity', expected: 'biology-ecology-and-human-systems' },
+  { query: 'machine learning neural network overfitting training data', expected: 'computer-science-and-ai-foundations' },
+  { query: 'primary source chronology historical interpretation', expected: 'history-method-and-civilizations' },
+  { query: 'climate weather latitude longitude tectonic plates', expected: 'geography-earth-and-climate' },
+  { query: 'economics supply demand opportunity cost GDP', expected: 'economics-supply-demand-and-markets' },
+  { query: 'literary analysis metaphor theme essay evidence', expected: 'literature-reading-and-argument' },
+  { query: 'engineering prototype constraints trade offs SI units', expected: 'engineering-design-and-units' },
 ];
 
 for (const testCase of cases) {
