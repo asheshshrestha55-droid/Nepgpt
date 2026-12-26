@@ -19,6 +19,20 @@ function imageDataUri(value: string): string {
   return 'data:' + mime + ';base64,' + value;
 }
 
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  // Use AbortController instead of AbortSignal.timeout for older Android Hermes runtimes.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw new Error('The image service request timed out. Please try again.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readJson(response: Response): Promise<any> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -67,10 +81,9 @@ export async function generateCommunityImage(
   const startedAt = Date.now();
   while (Date.now() - startedAt < 5 * 60_000) {
     await new Promise(resolve => setTimeout(resolve, 4_000));
-    const response = await fetch(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
-      headers: { 'Client-Agent': CLIENT_AGENT },
-      signal: AbortSignal.timeout(20_000),
-    });
+    const response = await fetchWithTimeout(HORDE_API + '/generate/check/' + encodeURIComponent(requestId), {
+      headers: { 'Client-Agent': CLIENT_AGENT, apikey: ANONYMOUS_API_KEY },
+    }, 20_000);
     const status = await readJson(response);
     if (status.faulted) throw new Error('The community image worker could not complete this request. Please try again.');
     if (status.is_possible === false) throw new Error('No available community worker can create this image right now. Try again later.');
@@ -78,10 +91,9 @@ export async function generateCommunityImage(
     const eta = typeof status.wait_time === 'number' && status.wait_time > 0 ? ' Estimated wait: about ' + Math.ceil(status.wait_time / 60) + ' min.' : '';
     onProgress(queue + eta);
     if (status.done) {
-      const completed = await readJson(await fetch(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
-        headers: { 'Client-Agent': CLIENT_AGENT },
-        signal: AbortSignal.timeout(30_000),
-      }));
+      const completed = await readJson(await fetchWithTimeout(HORDE_API + '/generate/status/' + encodeURIComponent(requestId), {
+        headers: { 'Client-Agent': CLIENT_AGENT, apikey: ANONYMOUS_API_KEY },
+      }, 30_000));
       const generation = Array.isArray(completed.generations) ? completed.generations.find((item: any) => typeof item.img === 'string') : null;
       if (generation && generation.img) return imageDataUri(generation.img);
       throw new Error('The image request finished without returning an image.');
@@ -162,4 +174,31 @@ export async function shareGeneratedPdf(title: string, content: string): Promise
   const result = await Print.printToFileAsync({ html });
   if (!(await Sharing.isAvailableAsync())) throw new Error('PDF sharing is not available on this device.');
   await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf', dialogTitle: 'Share NepGPT PDF' });
+}
+
+export type OfficeExportFormat = 'docx' | 'pptx' | 'xlsx';
+
+export async function exportGeneratedOfficeFile(
+  apiUrl: string,
+  accessToken: string,
+  format: OfficeExportFormat,
+  title: string,
+  content: string,
+): Promise<void> {
+  if (!accessToken) throw new Error('Sign in again before exporting this file.');
+  const response = await fetch(apiUrl.replace(/\/$/, '') + '/api/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+    body: JSON.stringify({ format, title, content }),
+  });
+  const result = await response.json().catch(() => ({})) as { filename?: string; mimeType?: string; base64?: string; error?: string };
+  if (!response.ok || !result.base64 || !result.filename || !result.mimeType) {
+    throw new Error(result.error || 'NepGPT could not create this export. Please try again.');
+  }
+  const directory = FileSystem.cacheDirectory;
+  if (!directory) throw new Error('File storage is not available on this device.');
+  const uri = directory + result.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  await FileSystem.writeAsStringAsync(uri, result.base64, { encoding: FileSystem.EncodingType.Base64 });
+  if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device.');
+  await Sharing.shareAsync(uri, { mimeType: result.mimeType, dialogTitle: 'Share NepGPT ' + format.toUpperCase() + ' file' });
 }

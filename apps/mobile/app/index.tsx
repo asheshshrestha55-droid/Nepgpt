@@ -7,7 +7,7 @@ import { fetch as expoFetch } from 'expo/fetch';
 import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { generateCommunityImage, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
+import { generateCommunityImage, exportGeneratedOfficeFile, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
@@ -332,25 +332,26 @@ export default function Home() {
 
   function startCreateAction(kind: 'document' | 'code' | 'presentation' | 'spreadsheet' | 'diagram') {
     const prompts = {
-      document: 'Create a polished, well-structured document about: ',
-      code: 'Generate complete, readable and secure code for: Include setup instructions and tests.',
-      presentation: 'Create a presentation on: Provide a title and slide-by-slide content, with speaker notes and visual suggestions.',
-      spreadsheet: 'Create a spreadsheet for: Return valid CSV only, with a header row and no Markdown fences.',
-      diagram: 'Create a clear Mermaid diagram for: Return only valid Mermaid code in a fenced code block.',
+      document: 'Create a complete, polished document about the following topic. Use a clear title, headings, introduction, detailed sections, examples where useful, and a conclusion. Return clean Markdown that can be exported to PDF or Markdown: ',
+      code: 'Write complete, runnable, secure code for the following task. State the language, include all required code in correctly labelled fenced code blocks, explain setup and execution, and include tests plus edge cases. Do not omit required functions: ',
+      presentation: 'Create a presentation about the following topic. Return a title, then clearly separated slides using headings such as ## Slide 1 — Title. Each slide must have concise bullets, suggested visual, and speaker notes. Structure it so it can be exported as a PDF handout: ',
+      spreadsheet: 'Create a spreadsheet for the following task. Return ONLY valid CSV, with one header row, consistent columns, properly quoted fields, and no Markdown fences or explanatory text: ',
+      diagram: 'Create a valid Mermaid diagram for the following task. Return ONLY a Mermaid fenced code block with a supported diagram type and syntactically valid Mermaid source. Do not return an SVG sketch or prose: ',
     };
     setShowCreateMenu(false);
     setChatMode('online');
     setText(prompts[kind]);
   }
 
-  async function createImage() {
-    if (busy || !imagePrompt.trim()) return;
+  async function createImage(promptOverride?: string) {
+    const prompt = (promptOverride ?? imagePrompt).trim();
+    if (busy || !prompt) return;
     setShowImageGenerator(false);
     setBusy(true);
     setBusyLabel('Preparing your image…');
     setError('');
     try {
-      const imageUri = await generateCommunityImage(imagePrompt, setBusyLabel);
+      const imageUri = await generateCommunityImage(prompt, setBusyLabel);
       setMessages(current => [...current, {
         id: String(Date.now()),
         role: 'assistant',
@@ -384,12 +385,35 @@ export default function Home() {
     }
   }
 
+  async function exportOffice(content: string, format: 'docx' | 'pptx' | 'xlsx') {
+    try {
+      setError('');
+      await exportGeneratedOfficeFile(API_URL, token, format, 'NepGPT generated ' + format.toUpperCase(), content);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the ' + format.toUpperCase() + ' file.');
+    }
+  }
+
   async function exportText(content: string) {
     try {
       setError('');
-      const firstLine = content.split(String.fromCharCode(10))[0] || '';
-      const isCsv = firstLine.split(',').length >= 2 && !firstLine.includes('```');
-      await shareGeneratedText(content, isCsv ? 'nepgpt-spreadsheet.csv' : 'nepgpt-document.txt', isCsv ? 'text/csv' : 'text/plain');
+      const trimmed = content.trim();
+      const firstLine = trimmed.split(String.fromCharCode(10))[0] || '';
+      const csvLines = trimmed.split(String.fromCharCode(10)).filter(Boolean);
+      const isCsv = csvLines.length > 1 && firstLine.split(',').length >= 2 && !trimmed.includes('```') && !trimmed.startsWith('#');
+      const mermaidMatch = trimmed.match(/```mermaid\s*([\s\S]*?)```/i);
+      const codeMatch = trimmed.match(/```(javascript|typescript|python|java|kotlin|swift|html|css|sql|bash|json|xml|yaml|rust|go|c|cpp)\s*([\s\S]*?)```/i);
+      if (isCsv) {
+        await shareGeneratedText(trimmed, 'nepgpt-spreadsheet.csv', 'text/csv');
+      } else if (mermaidMatch) {
+        await shareGeneratedText(mermaidMatch[1].trim(), 'nepgpt-diagram.mmd', 'text/plain');
+      } else if (codeMatch) {
+        const extension: Record<string, string> = { javascript: 'js', typescript: 'ts', python: 'py', java: 'java', kotlin: 'kt', swift: 'swift', html: 'html', css: 'css', sql: 'sql', bash: 'sh', json: 'json', xml: 'xml', yaml: 'yml', rust: 'rs', go: 'go', c: 'c', cpp: 'cpp' };
+        const language = codeMatch[1].toLowerCase();
+        await shareGeneratedText(codeMatch[2].trim(), 'nepgpt-code.' + extension[language], 'text/plain');
+      } else {
+        await shareGeneratedText(trimmed, 'nepgpt-document.md', 'text/markdown');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not export this content.');
     }
@@ -446,6 +470,13 @@ export default function Home() {
   async function send() {
     const value = text.trim();
     if ((!value && !attachment) || busy || !token) return;
+    const directImageIntent = /^(please\s+)?(create|generate|draw|make|design|illustrate)\b[\s\S]{0,120}\b(image|picture|photo|illustration|logo|wallpaper|poster|icon)\b/i.test(value);
+    if (chatMode === 'online' && !attachment && directImageIntent) {
+      setMessages(current => [...current, { id: String(Date.now()), role: 'user', content: value }]);
+      setText('');
+      await createImage(value);
+      return;
+    }
     if (isListening) ExpoSpeechRecognitionModule.stop();
     const userMessage: Message = {
       id: String(Date.now()),
@@ -649,7 +680,10 @@ export default function Home() {
                     {!!item.imageUri && <Pressable onPress={() => void exportImage(item.imageUri!)} style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030', marginBottom: 8 }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Save JPEG to device</Text></Pressable>}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                       <Pressable onPress={() => void exportPdf(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ PDF</Text></Pressable>
-                      <Pressable onPress={() => void exportText(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Text</Text></Pressable>
+                      <Pressable onPress={() => void exportOffice(item.content, 'docx')} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ DOCX</Text></Pressable>
+                      <Pressable onPress={() => void exportOffice(item.content, 'pptx')} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ PPTX</Text></Pressable>
+                      <Pressable onPress={() => void exportOffice(item.content, 'xlsx')} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ XLSX</Text></Pressable>
+                      <Pressable onPress={() => void exportText(item.content)} style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 11 }}>↓ Source / CSV</Text></Pressable>
                     </View>
                     <Pressable onPress={() => speakReply(item.content)} disabled={!voicePreferenceReady || !voiceRepliesEnabled} accessibilityState={{ disabled: !voicePreferenceReady || !voiceRepliesEnabled }} style={{ alignSelf: 'flex-start', marginTop: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 15, backgroundColor: '#303030', opacity: voiceRepliesEnabled && voicePreferenceReady ? 1 : 0.45 }}><Text style={{ color: '#d4d4d8', fontSize: 12 }}>▶ Listen</Text></Pressable>
                   </View>
@@ -740,9 +774,9 @@ export default function Home() {
             {([
               ['document', '📄 Write a document'],
               ['code', '💻 Generate code'],
-              ['presentation', '📊 Create a presentation'],
-              ['spreadsheet', '▦ Create a spreadsheet (CSV)'],
-              ['diagram', '◇ Create a diagram (Mermaid)'],
+              ['presentation', '📊 Create a presentation (PPTX / PDF)'],
+              ['spreadsheet', '▦ Create a spreadsheet (CSV / XLSX)'],
+              ['diagram', '◇ Create a diagram (Mermaid source)'],
             ] as const).map(([kind, label]) => (
               <Pressable key={kind} onPress={() => startCreateAction(kind)} style={{ padding: 14, borderRadius: 12, backgroundColor: '#2b2b2b', marginBottom: 7 }}><Text style={{ color: '#e4e4e7', fontWeight: '600' }}>{label}</Text></Pressable>
             ))}

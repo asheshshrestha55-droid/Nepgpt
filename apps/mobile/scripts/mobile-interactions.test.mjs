@@ -80,3 +80,36 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /X-NepGPT-Conversation-Id/);
   });
 });
+
+
+  it('formats generated document, code, presentation, spreadsheet and diagram requests explicitly', () => {
+    assert.match(source, /Return clean Markdown/);
+    assert.match(source, /correctly labelled fenced code blocks/);
+    assert.match(source, /speaker notes/);
+    assert.match(source, /Return ONLY valid CSV/);
+    assert.match(source, /valid Mermaid diagram/);
+  });
+
+  it('exports generated CSV, Mermaid and common code languages with useful file extensions', () => {
+    assert.match(source, /nepgpt-spreadsheet\.csv/);
+    assert.match(source, /nepgpt-diagram\.mmd/);
+    assert.match(source, /nepgpt-code\./);
+    assert.match(source, /nepgpt-document\.md/);
+  });
+
+
+  it('routes direct image and logo prompts into the image generator from chat', () => {
+    assert.match(source, /directImageIntent/);
+    assert.match(source, /chatMode === 'online' && !attachment && directImageIntent/);
+    assert.match(source, /await createImage\(value\)/);
+  });
+
+
+  it('offers editable DOCX, PPTX and XLSX exports in the assistant response actions', () => {
+    assert.match(source, /exportGeneratedOfficeFile\(API_URL, token, format/);
+    assert.match(source, /exportOffice\(item.content, 'docx'\)/);
+    assert.match(source, /exportOffice\(item.content, 'pptx'\)/);
+    assert.match(source, /exportOffice\(item.content, 'xlsx'\)/);
+    assert.match(source, /Create a presentation \(PPTX \/ PDF\)/);
+    assert.match(source, /Create a spreadsheet \(CSV \/ XLSX\)/);
+  });
