@@ -44,6 +44,8 @@ jobs:
         run: node apps/mobile/scripts/photo-upload-test.mjs
       - name: Test offline photo arithmetic solver
         run: npm run test:offline-photo --workspace @nepgpt/mobile
+      - name: Test bundled multilingual offline knowledge
+        run: npm run test:offline-knowledge --workspace @nepgpt/mobile
       - name: Test Android chat interaction reliability
         run: npm run test:mobile-interactions --workspace @nepgpt/mobile
 
