@@ -119,6 +119,7 @@ export default function Home() {
   const [voiceStarting, setVoiceStarting] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const voiceStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showSidebar, setShowSidebar] = useState(false);
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [chatMode, setChatMode] = useState<'online' | 'offline'>('online');
@@ -459,116 +460,171 @@ export default function Home() {
     void Speech.stop();
   }
 
-  if (!authReady) return <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18', justifyContent: 'center' }}><ActivityIndicator color="#a99aff" /></SafeAreaView>;
+  if (!authReady) return <SafeAreaView style={{ flex: 1, backgroundColor: '#101014', justifyContent: 'center' }}><ActivityIndicator color="#ffffff" /></SafeAreaView>;
 
   if (!token) return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#101014' }}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', padding: 24 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center' }}>✦ NepGPT</Text>
-        <Text style={{ color: '#9ba7bb', textAlign: 'center', marginTop: 10, marginBottom: 28 }}>Sign in to sync your conversations and account access.</Text>
-        <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#77839a" autoCapitalize="none" keyboardType="email-address" autoComplete="email" style={{ color: '#fff', backgroundColor: '#111a2a', borderColor: '#2b3850', borderWidth: 1, borderRadius: 12, padding: 15, marginBottom: 12 }} />
-        <TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#77839a" secureTextEntry autoComplete="password" style={{ color: '#fff', backgroundColor: '#111a2a', borderColor: '#2b3850', borderWidth: 1, borderRadius: 12, padding: 15, marginBottom: 12 }} />
+      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', padding: 26 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#25252b', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 }}>
+          <Text style={{ color: '#fff', fontSize: 30, fontWeight: '700' }}>✦</Text>
+        </View>
+        <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center' }}>Welcome to NepGPT</Text>
+        <Text style={{ color: '#a1a1aa', textAlign: 'center', marginTop: 10, marginBottom: 30, lineHeight: 21 }}>Sign in to continue your conversations and keep your chat history synced.</Text>
+        <TextInput value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor="#777780" autoCapitalize="none" keyboardType="email-address" autoComplete="email" style={{ color: '#fff', backgroundColor: '#1c1c22', borderColor: '#34343c', borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 }} />
+        <TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#777780" secureTextEntry autoComplete="password" style={{ color: '#fff', backgroundColor: '#1c1c22', borderColor: '#34343c', borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 14 }} />
         {!!error && <Text style={{ color: '#ff9b9b', marginBottom: 12 }}>{error}</Text>}
-        <Pressable onPress={signIn} disabled={signingIn} style={{ backgroundColor: '#8a79ff', borderRadius: 12, padding: 15, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '800' }}>{signingIn ? 'Signing in…' : 'Sign in'}</Text>
+        <Pressable onPress={signIn} disabled={signingIn} style={{ backgroundColor: '#fff', borderRadius: 24, padding: 16, alignItems: 'center', opacity: signingIn ? 0.65 : 1 }}>
+          <Text style={{ color: '#111', fontWeight: '800' }}>{signingIn ? 'Signing in…' : 'Sign in'}</Text>
         </Pressable>
-        <Pressable onPress={() => Linking.openURL(`${API_URL}/auth/sign-up`)} style={{ padding: 15, alignItems: 'center' }}>
-          <Text style={{ color: '#b9adff' }}>Create account on NepGPT website</Text>
+        <Pressable onPress={() => Linking.openURL(`${API_URL}/auth/sign-up`)} style={{ padding: 16, alignItems: 'center' }}>
+          <Text style={{ color: '#e4e4e7', fontWeight: '600' }}>Create account</Text>
         </Pressable>
-        <Text style={{ color: '#68758c', fontSize: 11, textAlign: 'center' }}>Create and verify your account on the website first, then return here to sign in.</Text>
+        <Text style={{ color: '#71717a', fontSize: 11, textAlign: 'center', lineHeight: 17 }}>Create and verify your account on the NepGPT website first, then return here to sign in.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#090d18' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#212121' }}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1, padding: 16 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#202a3d', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View><Text style={{ color: '#fff', fontSize: 23, fontWeight: '800' }}>✦ NepGPT</Text><Text style={{ color: '#8d9ab1', marginTop: 3 }}>Signed in · Private chat history</Text></View>
-          <Pressable onPress={signOut}><Text style={{ color: '#b9adff' }}>Sign out</Text></Pressable>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ height: 58, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#303030' }}>
+          <Pressable onPress={() => setShowSidebar(true)} accessibilityRole="button" accessibilityLabel="Open chat history" style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 }}>
+            <Text style={{ color: '#f4f4f5', fontSize: 25 }}>☰</Text>
+          </Pressable>
+          <Pressable onPress={() => setChatMode(chatMode === 'online' ? 'offline' : 'online')} accessibilityRole="button" accessibilityLabel="Switch AI mode" style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: '#303030' }}>
+            <Text style={{ color: '#f4f4f5', fontSize: 15, fontWeight: '700' }}>NepGPT</Text>
+            <Text style={{ color: '#a1a1aa', fontSize: 11 }}>{chatMode === 'online' ? 'Online ▾' : 'Offline ▾'}</Text>
+          </Pressable>
+          <Pressable onPress={newChat} accessibilityRole="button" accessibilityLabel="Start a new chat" style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 }}>
+            <Text style={{ color: '#f4f4f5', fontSize: 24 }}>＋</Text>
+          </Pressable>
         </View>
-        <View style={{ paddingVertical: 9 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <Pressable onPress={newChat} style={{ padding: 9, backgroundColor: '#282348', borderRadius: 9, marginRight: 7 }}><Text style={{ color: '#fff' }}>+ New chat</Text></Pressable>
-            {conversations.map(c => <Pressable key={c.id} onPress={()=>void openConversation(c.id)} style={{ padding: 9, backgroundColor: '#111a2b', borderRadius: 9, marginRight: 7, maxWidth: 180 }}><Text numberOfLines={1} style={{ color: '#c5cee0' }}>{c.title}</Text></Pressable>)}
-          </ScrollView>
-        </View>
+
         {messages.length === 0 ? (
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ fontSize: 30, color: '#f3f6ff', fontWeight: '800', textAlign: 'center' }}>What can I help you with?</Text>
-            <Text style={{ color: '#9ba7bb', marginTop: 12 }}>Your conversations are saved to your account.</Text>
-            <Text style={{ color: '#78869e', marginTop: 8, textAlign: 'center' }}>Speak, type a question, or upload a photo of a task.</Text>
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 40 }}>
+            <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: '#303030', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+              <Text style={{ color: '#fff', fontSize: 29 }}>✦</Text>
+            </View>
+            <Text style={{ fontSize: 27, color: '#f4f4f5', fontWeight: '700', textAlign: 'center' }}>What can I help with?</Text>
+            <Text style={{ color: '#a1a1aa', marginTop: 11, textAlign: 'center', lineHeight: 21 }}>Ask anything, solve a problem, or add a photo. Your conversations stay saved to your account.</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 9, marginTop: 25 }}>
+              {['Explain a topic', 'Solve a question', 'Help me write'].map((suggestion) => (
+                <Pressable key={suggestion} onPress={() => setText(suggestion)} style={{ borderWidth: 1, borderColor: '#454545', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 9 }}>
+                  <Text style={{ color: '#d4d4d8', fontSize: 12 }}>{suggestion}</Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         ) : (
-          <FlatList style={{ flex: 1, marginTop: 12 }} data={messages} keyExtractor={message => message.id} renderItem={({ item }) => (
-            <View style={{ padding: 14, marginBottom: 10, borderRadius: 12, backgroundColor: '#111a2b' }}>
-              <Text style={{ color: '#a99aff', fontWeight: '700', marginBottom: 6 }}>{item.role === 'user' ? 'You' : 'NepGPT'}</Text>
-              <Text style={{ color: '#f3f6ff', lineHeight: 22 }}>{item.content}</Text>
-              {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: 220, height: 160, borderRadius: 10, marginTop: 10, backgroundColor: '#090d18' }} />}
-              {item.role === 'assistant' && <Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: '#282348', borderRadius: 8 }}><Text style={{ color: '#cfc6ff', fontSize: 12 }}>▶ Listen</Text></Pressable>}
-            </View>
-          )} />
+          <FlatList
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 17, paddingTop: 18, paddingBottom: 22, gap: 23 }}
+            keyboardShouldPersistTaps="handled"
+            data={messages}
+            keyExtractor={message => message.id}
+            renderItem={({ item }) => (
+              <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'stretch', maxWidth: item.role === 'user' ? '88%' : '100%' }}>
+                {item.role === 'user' ? (
+                  <View style={{ backgroundColor: '#303030', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12 }}>
+                    {!!item.imageUri && <Image source={{ uri: item.imageUri }} resizeMode="contain" style={{ width: 220, height: 160, borderRadius: 12, marginBottom: 9, backgroundColor: '#181818' }} />}
+                    <Text selectable style={{ color: '#f4f4f5', lineHeight: 23 }}>{item.content}</Text>
+                  </View>
+                ) : (
+                  <View style={{ paddingTop: 2 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 9 }}>
+                      <View style={{ width: 27, height: 27, borderRadius: 10, backgroundColor: '#343434', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16 }}>✦</Text></View>
+                      <Text style={{ color: '#f4f4f5', fontWeight: '700' }}>NepGPT</Text>
+                    </View>
+                    <Text selectable style={{ color: '#e4e4e7', lineHeight: 24, fontSize: 15 }}>{item.content}</Text>
+                    <Pressable onPress={() => speakReply(item.content)} style={{ alignSelf: 'flex-start', marginTop: 11, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 15, backgroundColor: '#303030' }}><Text style={{ color: '#d4d4d8', fontSize: 12 }}>▶ Listen</Text></Pressable>
+                  </View>
+                )}
+              </View>
+            )}
+          />
         )}
-        {busy && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}><ActivityIndicator color="#a99aff" /><Text style={{ color: '#9ba7bb' }}>{busyLabel}</Text></View>}
-        {isListening && <Text style={{ color: '#b9adff', marginVertical: 7 }}>● Listening… speak now, then tap Stop.</Text>}
-        {!!voiceError && <Text style={{ color: '#ffbd83', marginVertical: 7 }}>{voiceError}</Text>}
-        {!!error && <Text style={{ color: '#ff9b9b', marginVertical: 8 }}>{error}</Text>}
-        {!!attachment && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, marginBottom: 8, backgroundColor: '#111a2a', borderRadius: 12, borderWidth: 1, borderColor: '#51448e' }}>
-          <Image source={{ uri: attachment.uri }} style={{ width: 58, height: 58, borderRadius: 8 }} />
-          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Photo ready</Text><Text style={{ color: '#9ba7bb', fontSize: 11 }}>NepGPT will read and solve the task in it.</Text></View>
-          <Pressable onPress={() => setAttachment(null)}><Text style={{ color: '#ffb0b0', padding: 8 }}>Remove</Text></Pressable>
+
+        {busy && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 20, paddingVertical: 10 }}><ActivityIndicator color="#d4d4d8" /><Text style={{ color: '#a1a1aa', fontSize: 13 }}>{busyLabel}</Text></View>}
+        {isListening && <Text style={{ color: '#d4d4d8', marginHorizontal: 18, marginBottom: 7 }}>● Listening… speak now, then tap Stop.</Text>}
+        {!!voiceError && <Text style={{ color: '#fdba74', marginHorizontal: 18, marginBottom: 7, fontSize: 12 }}>{voiceError}</Text>}
+        {!!error && <Text style={{ color: '#fca5a5', marginHorizontal: 18, marginBottom: 7, fontSize: 12 }}>{error}</Text>}
+
+        {!!attachment && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, marginHorizontal: 13, marginBottom: 8, backgroundColor: '#303030', borderRadius: 15 }}>
+          <Image source={{ uri: attachment.uri }} style={{ width: 54, height: 54, borderRadius: 9 }} />
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Photo attached</Text><Text style={{ color: '#a1a1aa', fontSize: 11 }}>Ready to send with your question.</Text></View>
+          <Pressable onPress={() => setAttachment(null)}><Text style={{ color: '#fca5a5', padding: 8 }}>Remove</Text></Pressable>
         </View>}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 }}>
-          <View style={{ flexDirection: 'row', gap: 7 }}>
-            <Pressable onPress={() => setChatMode('online')} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: chatMode === 'online' ? '#51448e' : '#111a2b', borderWidth: 1, borderColor: chatMode === 'online' ? '#a99aff' : '#2b3850' }}>
-              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>☁ Online</Text>
-            </Pressable>
-            <Pressable onPress={() => setChatMode('offline')} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: chatMode === 'offline' ? '#245545' : '#111a2b', borderWidth: 1, borderColor: chatMode === 'offline' ? '#54a98a' : '#2b3850' }}>
-              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>◉ Offline</Text>
+
+        {chatMode === 'offline' && !offlineVisionReady && (
+          <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionDownloading} style={{ paddingHorizontal: 18, paddingVertical: 7 }}>
+            <Text style={{ color: '#d4d4d8', fontSize: 11 }}>{offlineVisionDownloading ? `Downloading offline model… ${offlineVisionProgress}% (keep app open)` : `↓ Download offline AI model · ${OFFLINE_VISION_MODEL_SIZE_LABEL}`}</Text>
+            {offlineVisionDownloading && <View style={{ height: 3, backgroundColor: '#454545', borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: `${offlineVisionProgress}%`, backgroundColor: '#fff' }} /></View>}
+          </Pressable>
+        )}
+
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, backgroundColor: '#303030', borderRadius: 27, paddingHorizontal: 9, paddingVertical: 8, borderWidth: 1, borderColor: '#454545' }}>
+            <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#e4e4e7', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
+            <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT" placeholderTextColor="#a1a1aa" multiline style={{ flex: 1, color: '#fff', paddingHorizontal: 3, paddingTop: 9, paddingBottom: 8, maxHeight: 115, fontSize: 15 }} />
+            <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#6b2738' : 'transparent' }}><Text style={{ color: '#f4f4f5', fontSize: 19 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
+            <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: busy || (!text.trim() && !attachment) ? '#55555b' : '#f4f4f5' }}>
+              <Text style={{ color: '#171717', fontSize: 20, fontWeight: '900' }}>{busy ? '…' : '↑'}</Text>
             </Pressable>
           </View>
-          <Text style={{ color: '#8491a8', fontSize: 10 }}>{chatMode === 'online' ? 'Cloud AI' : 'On this device'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 7 }}>
+            <Pressable onPress={() => setChatMode(chatMode === 'online' ? 'offline' : 'online')}><Text style={{ color: '#a1a1aa', fontSize: 11 }}>{chatMode === 'online' ? '☁ Online mode' : '◉ Offline mode'} · tap to switch</Text></Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityRole="button" accessibilityLabel="Choose voice language"><Text style={{ color: '#a1a1aa', fontSize: 12 }}>文A {voiceLanguage}</Text></Pressable>
+              <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityRole="button" accessibilityLabel="Toggle spoken replies"><Text style={{ color: '#a1a1aa', fontSize: 15 }}>{voiceRepliesEnabled ? '◖))' : '◖'}</Text></Pressable>
+            </View>
+          </View>
+          {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
+            {voiceLanguages.map(language => (
+              <Pressable key={language.code} onPress={() => { setVoiceLanguage(language.code); setVoiceError(''); setShowVoiceLanguages(false); void Speech.stop(); }} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, marginRight: 6, backgroundColor: voiceLanguage === language.code ? '#52525b' : '#303030' }}>
+                <Text style={{ color: '#fff', fontSize: 11 }}>{language.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>}
+          <Text style={{ color: '#71717a', fontSize: 9, textAlign: 'center', marginTop: 6 }}>NepGPT can make mistakes. Check important information.</Text>
         </View>
-        {chatMode === 'offline' && !offlineVisionReady && (
-          <Pressable onPress={() => void installOfflineVisionModel()} disabled={offlineVisionDownloading} style={{ paddingVertical: 7 }}>
-            <Text style={{ color: '#b9adff', fontSize: 11 }}>{offlineVisionDownloading ? `Downloading offline model… ${offlineVisionProgress}% (keep app open)` : `↓ Download offline AI model · ${OFFLINE_VISION_MODEL_SIZE_LABEL}`}</Text>
-            {offlineVisionDownloading && <View style={{ height: 3, backgroundColor: '#202a3d', borderRadius: 3, marginTop: 5, overflow: 'hidden' }}><View style={{ height: 3, width: `${offlineVisionProgress}%`, backgroundColor: '#a99aff' }} /></View>}
-          </Pressable>
-        )}
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 15, borderWidth: 1, borderColor: '#2b3850', backgroundColor: '#111a2a' }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Message NepGPT..." placeholderTextColor="#77839a" multiline style={{ flex: 1, color: '#fff', padding: 8, maxHeight: 110 }} />
-          <Pressable onPress={send} disabled={busy || (!text.trim() && !attachment)} accessibilityRole="button" accessibilityLabel="Send message" style={{ backgroundColor: busy ? '#514b78' : '#8a79ff', borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? '...' : 'Send'}</Text>
-          </Pressable>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 6 }}>
-          <Pressable onPress={addPhoto} disabled={photoBusy} accessibilityRole="button" accessibilityLabel="Add photo" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e', opacity: photoBusy ? 0.55 : 1 }}><Text style={{ color: '#d7ceff', fontSize: 25 }}>{photoBusy ? '…' : '+'}</Text></Pressable>
-          <Pressable onPress={isListening ? () => ExpoSpeechRecognitionModule.stop() : startListening} disabled={voiceStarting} accessibilityRole="button" accessibilityLabel="Voice input" accessibilityHint={isListening ? 'Tap to stop voice input' : 'Tap to start voice input'} hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: isListening ? '#4b2639' : '#20213b', borderWidth: 1, borderColor: isListening ? '#a94e70' : '#51448e', opacity: voiceStarting ? 0.65 : 1 }}><Text style={{ color: isListening ? '#ff9bb0' : '#d7ceff', fontSize: 21 }}>{voiceStarting ? '…' : isListening ? '■' : '🎙'}</Text></Pressable>
-          <Pressable onPress={() => setShowVoiceLanguages(!showVoiceLanguages)} accessibilityRole="button" accessibilityLabel="Choose voice language" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 16 }}>文A</Text></Pressable>
-          <Pressable onPress={() => { setVoiceRepliesEnabled(!voiceRepliesEnabled); if (voiceRepliesEnabled) void Speech.stop(); }} accessibilityRole="button" accessibilityLabel="Toggle spoken replies" hitSlop={8} style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#20213b', borderWidth: 1, borderColor: '#51448e' }}><Text style={{ color: '#d7ceff', fontSize: 19 }}>{voiceRepliesEnabled ? '🔊' : '🔇'}</Text></Pressable>
-          <Text style={{ color: '#9aa6bb', fontSize: 11 }}>{voiceLanguage}</Text>
-        </View>
-        {voiceStarting && <Text style={{ color: '#b9adff', fontSize: 11, textAlign: 'center', marginTop: 4 }}>Starting microphone…</Text>}
-        {showVoiceLanguages && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
-          {voiceLanguages.map(language => (
-            <Pressable key={language.code} onPress={() => { setVoiceLanguage(language.code); setVoiceError(''); setShowVoiceLanguages(false); void Speech.stop(); }} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 15, marginRight: 6, backgroundColor: voiceLanguage === language.code ? '#51448e' : '#111a2b' }}>
-              <Text style={{ color: '#fff', fontSize: 11 }}>{language.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>}
-        <Text style={{ color: '#68758c', fontSize: 9, textAlign: 'center', marginTop: 5 }}>{chatMode === 'online' ? 'Online uses internet and your AI usage allowance.' : 'Offline stays on your phone; advanced answers need the one-time model download.'}</Text>
       </KeyboardAvoidingView>
+
+      <Modal visible={showSidebar} animationType="slide" transparent onRequestClose={() => setShowSidebar(false)}>
+        <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+          <View style={{ width: '82%', maxWidth: 340, backgroundColor: '#171717', paddingTop: 55, paddingHorizontal: 15, paddingBottom: 22 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>NepGPT</Text>
+              <Pressable onPress={() => setShowSidebar(false)} accessibilityRole="button" accessibilityLabel="Close chat history"><Text style={{ color: '#d4d4d8', fontSize: 23 }}>×</Text></Pressable>
+            </View>
+            <Pressable onPress={() => { newChat(); setShowSidebar(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#303030', borderRadius: 13, padding: 14, marginBottom: 20 }}>
+              <Text style={{ color: '#fff', fontSize: 20 }}>＋</Text><Text style={{ color: '#fff', fontWeight: '700' }}>New chat</Text>
+            </Pressable>
+            <Text style={{ color: '#a1a1aa', fontSize: 12, fontWeight: '700', marginBottom: 10 }}>Recent conversations</Text>
+            <FlatList data={conversations} keyExtractor={c => c.id} keyboardShouldPersistTaps="handled" ListEmptyComponent={<Text style={{ color: '#71717a', paddingVertical: 12 }}>Your saved chats will appear here.</Text>} renderItem={({ item }) => (
+              <Pressable onPress={() => { setShowSidebar(false); void openConversation(item.id); }} style={{ paddingVertical: 12, paddingHorizontal: 10, borderRadius: 10, backgroundColor: item.id === conversationId ? '#303030' : 'transparent' }}>
+                <Text numberOfLines={1} style={{ color: '#e4e4e7', fontSize: 14 }}>{item.title}</Text>
+              </Pressable>
+            )} />
+            <View style={{ borderTopWidth: 1, borderTopColor: '#343434', paddingTop: 13, gap: 12 }}>
+              <Pressable onPress={() => { setShowSidebar(false); setShowVoiceLanguages(true); }}><Text style={{ color: '#d4d4d8' }}>Voice language · {voiceLanguage}</Text></Pressable>
+              <Pressable onPress={() => { setShowSidebar(false); void signOut(); }}><Text style={{ color: '#fca5a5' }}>Sign out</Text></Pressable>
+            </View>
+          </View>
+          <Pressable style={{ flex: 1 }} onPress={() => setShowSidebar(false)} accessibilityLabel="Close sidebar" />
+        </View>
+      </Modal>
+
       <Modal visible={showAttachmentMenu} transparent animationType="fade" onRequestClose={() => setShowAttachmentMenu(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.62)' }}>
           <Pressable style={{ flex: 1 }} onPress={() => setShowAttachmentMenu(false)} accessibilityLabel="Close photo options" />
-          <View style={{ backgroundColor: '#121a2b', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, borderWidth: 1, borderColor: '#34415a' }}>
+          <View style={{ backgroundColor: '#202020', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, borderWidth: 1, borderColor: '#454545' }}>
             <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginBottom: 6 }}>Add a photo</Text>
-            <Text style={{ color: '#9ba7bb', fontSize: 13, marginBottom: 16 }}>Choose how to add the question or task.</Text>
-            <Pressable onPress={() => void pickPhoto('camera')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#282348', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Take a photo</Text></Pressable>
-            <Pressable onPress={() => void pickPhoto('library')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#202b40', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Choose from gallery</Text></Pressable>
-            <Pressable onPress={() => setShowAttachmentMenu(false)} accessibilityRole="button" style={{ padding: 13, alignItems: 'center' }}><Text style={{ color: '#b9adff', fontWeight: '700' }}>Cancel</Text></Pressable>
+            <Text style={{ color: '#a1a1aa', fontSize: 13, marginBottom: 16 }}>Choose how to add your question or task.</Text>
+            <Pressable onPress={() => void pickPhoto('camera')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#343434', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Take a photo</Text></Pressable>
+            <Pressable onPress={() => void pickPhoto('library')} accessibilityRole="button" style={{ padding: 16, borderRadius: 13, backgroundColor: '#343434', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>Choose from gallery</Text></Pressable>
+            <Pressable onPress={() => setShowAttachmentMenu(false)} accessibilityRole="button" style={{ padding: 13, alignItems: 'center' }}><Text style={{ color: '#d4d4d8', fontWeight: '700' }}>Cancel</Text></Pressable>
           </View>
         </View>
       </Modal>
