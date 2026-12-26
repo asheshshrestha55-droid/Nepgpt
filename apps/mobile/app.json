@@ -65,6 +65,13 @@
           "forceCxx20": true,
           "enableOpenCL": false
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow NepGPT to save generated JPEG images to your photo library.",
+          "savePhotosPermission": "Allow NepGPT to save generated JPEG images to your photo library."
+        }
       ]
     ],
     "extra": {
