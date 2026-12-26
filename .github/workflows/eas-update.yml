@@ -1,0 +1,45 @@
+name: NepGPT OTA Update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/eas-update.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nepgpt-ota-production
+  cancel-in-progress: false
+
+jobs:
+  publish-production-update:
+    name: Publish Android production OTA update
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Publish OTA update to EAS
+        if: ${{ env.EXPO_TOKEN != '' }}
+        working-directory: apps/mobile
+        run: npx --yes eas-cli@latest update --channel production --platform android --message "GitHub main ${{ github.sha }}" --non-interactive
+
+      - name: Explain missing Expo token
+        if: ${{ env.EXPO_TOKEN == '' }}
+        run: echo 'Skipped OTA publishing. Add an Expo access token as the GitHub Actions repository secret EXPO_TOKEN.'
