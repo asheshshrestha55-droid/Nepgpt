@@ -1,5 +1,6 @@
 import { initLlama } from 'llama.rn';
 import * as FileSystem from 'expo-file-system';
+import { formatOfflineKnowledgeContext } from './offlineKnowledge';
 
 const MODEL_DIRECTORY = `${FileSystem.documentDirectory}offline-models/qwen3-vl-2b/`;
 const MODEL_FILE = 'Qwen3VL-2B-Instruct-Q4_K_M.gguf';
@@ -240,11 +241,12 @@ export async function answerTextWithOfflineVision(question: string, onProgress?:
     role: message.role,
     content: message.content.slice(-600),
   }));
+  const knowledgeContext = formatOfflineKnowledgeContext(question);
   const answer = await runLocalCompletion(context, {
     messages: [
       {
         role: 'system',
-        content: 'You are NepGPT, an accurate assistant running fully offline on the user’s phone. Answer clearly and carefully. For maths and science, show concise steps and check the result. If uncertain, say so. Answer in the same language as the user when possible, preserving Nepali, Hindi, English and Japanese scripts. Do not reveal private chain-of-thought.',
+        content: `You are NepGPT, an accurate assistant running fully offline on the user’s phone. Answer clearly and carefully. For maths and science, show concise steps and check the result. If uncertain, say so. Answer in the same language as the user when possible, preserving Nepali, Hindi, English and Japanese scripts. Do not reveal private chain-of-thought.${knowledgeContext ? `\\n\\n${knowledgeContext}` : ''}`,
       },
       ...recentHistory,
       { role: 'user', content: question.trim() },
