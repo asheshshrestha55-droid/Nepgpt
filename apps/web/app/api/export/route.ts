@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 import pptxgen from 'pptxgenjs';
 import ExcelJS from 'exceljs';
-import { getAccountContext } from '../../../../lib/account';
+import { getAccountContext } from '../../../lib/account';
 
 export const runtime = 'nodejs';
 const MAX_CONTENT_LENGTH = 180_000;
