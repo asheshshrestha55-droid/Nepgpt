@@ -25,7 +25,9 @@ describe('bundled offline knowledge retrieval', () => {
 
   it('formats local answers in the detected language and labels the library limitation', () => {
     assert.match(answerOfflineKnowledgeQuestion('नेपाली व्याकरण') || '', /उपकरणमै उपलब्ध ज्ञानबाट/);
+    assert.match(answerOfflineKnowledgeQuestion('नेपालको भूगोल') || '', /उपकरणमै उपलब्ध ज्ञानबाट/);
     assert.match(answerOfflineKnowledgeQuestion('हिंदी व्याकरण') || '', /डिवाइस पर उपलब्ध ज्ञान से/);
+    assert.match(answerOfflineKnowledgeQuestion('नेपाल के बारे में बताइए') || '', /डिवाइस पर उपलब्ध ज्ञान से/);
     assert.match(answerOfflineKnowledgeQuestion('日本語の文法') || '', /端末内の知識から/);
     assert.match(answerOfflineKnowledgeQuestion('English grammar') || '', /offline knowledge library/i);
   });
