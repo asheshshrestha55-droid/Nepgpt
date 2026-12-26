@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractArithmeticAnswers, solveOfflinePhotoQuestion } from './offlinePhotoSolver.ts';
+import { extractArithmeticAnswers, solveOfflinePhotoQuestion, solveOfflineTextQuestion } from './offlinePhotoSolver.ts';
 
 describe('offline photo arithmetic solver', () => {
   it('solves basic arithmetic and respects operator precedence', () => {
@@ -34,5 +34,17 @@ describe('offline photo arithmetic solver', () => {
     const answer = solveOfflinePhotoQuestion('Calculate 7 + 8');
     assert.match(answer, /7 \+ 8 = 15/);
     assert.match(answer, /no AI credits used/i);
+  });
+});
+
+
+describe('offline text arithmetic solver', () => {
+  it('solves plain arithmetic without loading the AI model', () => {
+    assert.match(solveOfflineTextQuestion('2+2') || '', /2\+2 = 4/);
+    assert.match(solveOfflineTextQuestion('What is 3 * 4?') || '', /3 \* 4 = 12/);
+  });
+
+  it('returns null for non-arithmetic questions', () => {
+    assert.equal(solveOfflineTextQuestion('Explain photosynthesis'), null);
   });
 });
