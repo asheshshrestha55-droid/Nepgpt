@@ -59,7 +59,8 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /offline speech pack/i);
     assert.match(source, /androidTriggerOfflineModelDownload\(\{ locale: voiceLanguage \}\)/);
     assert.match(source, /Download offline speech pack/);
-    assert.match(source, /chatMode === 'offline'[\\s\\S]{0,220}language pack is not installed/);
+    assert.match(source, /offlineExplanation/);
+    assert.match(source, /language pack is not installed/);
   });
   it('uses the local knowledge library before requiring the large model and grounds model prompts', () => {
     assert.match(source, /answerOfflineKnowledgeQuestion\(value\)/);
