@@ -486,7 +486,7 @@ export default function Home() {
 
   if (!token) return (
     <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#101014' }}>
-      <StatusBar style="light" backgroundColor="#212121" translucent={false} />
+      <StatusBar style="light" backgroundColor="#101014" translucent={false} />
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'center', padding: 26 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#25252b', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 18 }}>
           <Text style={{ color: '#fff', fontSize: 30, fontWeight: '700' }}>✦</Text>
@@ -509,7 +509,7 @@ export default function Home() {
 
   return (
     <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#212121' }}>
-      <StatusBar style="light" />
+      <StatusBar style="light" backgroundColor="#212121" translucent={false} />
       <KeyboardAvoidingView style={{ flex: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={{ minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#303030' }}>
           <Pressable onPress={() => setShowSidebar(true)} accessibilityRole="button" accessibilityLabel="Open chat history" style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 }}>
