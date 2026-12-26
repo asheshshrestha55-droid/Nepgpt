@@ -13,7 +13,7 @@ assert.ok(registry.includes("import { tool } from 'ai'"), 'plugins must use the 
 assert.ok(registry.includes('searchStoredKnowledge(query, 4)'), 'knowledge plugin must search approved stored knowledge');
 assert.ok(registry.includes("from './calculator'"), 'calculator plugin must use an isolated parser module');
 assert.ok(calculator.includes('function evaluateExpression'), 'calculator must use a bounded arithmetic parser');
-assert.ok((registry.match(/\\.strict\\(\\)/g) || []).length >= 2, 'calculator and knowledge-search tool inputs must reject unexpected fields');
+assert.ok((registry.match(/\.strict\(\)/g) || []).length >= 2, 'calculator and knowledge-search tool inputs must reject unexpected fields');
 assert.ok(route.includes('getAccountContext(request)'), 'plugin catalog must require an authenticated account');
 assert.ok(route.includes('Cache-Control'), 'plugin catalog must not be publicly cached');
 assert.ok(chat.includes('createEnabledPluginTools(requestedPluginIds)'), 'chat must build tools only from selected plugin IDs');
