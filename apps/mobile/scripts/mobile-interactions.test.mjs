@@ -44,6 +44,12 @@ describe('Android chat interaction reliability contracts', () => {
     assert.match(source, /voiceStartTimer\.current = setTimeout/);
     assert.match(source, /The microphone did not start/);
   });
+  it('uses a bounded CPU thread count for the local model runtime', () => {
+    const offlineVision = readFileSync(new URL('../src/offlineVision.ts', import.meta.url), 'utf8');
+    assert.match(offlineVision, /n_threads: 4/);
+    assert.match(offlineVision, /n_ctx: 2048/);
+    assert.match(offlineVision, /n_batch: 128/);
+  });
   it('forces on-device speech recognition in Offline mode and uses microphone-only permission', () => {
     assert.match(source, /supportsOnDeviceRecognition\(\)/);
     assert.match(source, /requestMicrophonePermissionsAsync\(\)/);
