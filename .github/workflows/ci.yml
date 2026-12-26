@@ -72,6 +72,9 @@ jobs:
       - name: Test answer verification and uncertainty guidance
         run: node apps/web/scripts/answer-quality-guidance-test.mjs
 
+      - name: Test government facts and citation honesty
+        run: node apps/web/scripts/factual-accuracy-policy-test.mjs
+
       - name: Test Nepali language accuracy pack
         run: node apps/web/scripts/nepali-accuracy-test.mjs
 
