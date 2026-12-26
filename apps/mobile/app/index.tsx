@@ -461,7 +461,7 @@ export default function Home() {
   async function send() {
     const value = text.trim();
     if ((!value && !attachment) || busy || !token) return;
-    const directImageIntent = /^(please\\s+)?(create|generate|draw|make|design|illustrate)\\b[\\s\\S]{0,120}\\b(image|picture|photo|illustration|logo|wallpaper|poster|icon)\\b/i.test(value);
+    const directImageIntent = /^(please\s+)?(create|generate|draw|make|design|illustrate)\b[\s\S]{0,120}\b(image|picture|photo|illustration|logo|wallpaper|poster|icon)\b/i.test(value);
     if (chatMode === 'online' && !attachment && directImageIntent) {
       setMessages(current => [...current, { id: String(Date.now()), role: 'user', content: value }]);
       setText('');
