@@ -164,7 +164,10 @@ function extractLinearEquationAnswers(text: string): Array<{ expression: string;
 
 export function extractArithmeticAnswers(text: string): Array<{ expression: string; answer: number }> {
   const normalized = normalizeMathText(text);
-  const indexedAnswers = [\n    ...extractLinearEquationAnswers(normalized),\n    ...extractPercentageAnswers(normalized),\n  ];
+  const indexedAnswers = [
+    ...extractLinearEquationAnswers(normalized),
+    ...extractPercentageAnswers(normalized),
+  ];
   const seen = new Set(indexedAnswers.map(({ expression }) => expression));
   const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
   const percentageExpressionPattern = /[\d.()]+[ \t]*%[ \t]*[*/][ \t]*[\d.()]+/g;
