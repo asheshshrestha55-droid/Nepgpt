@@ -34,6 +34,13 @@ const POWERSHELL_PREFIX = [
   "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class NepKey { [DllImport(\"user32.dll\")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo); }'"
 ].join("; ");
 
+export function isPrivateLanAddress(address = "") {
+  const ip = address.replace(/^::ffff:/i, "");
+  return ip === "::1" || ip.startsWith("127.") || ip.startsWith("10.")
+    || ip.startsWith("192.168.") || /^172\\.(1[6-9]|2\\d|3[01])\\./.test(ip)
+    || ip.startsWith("fc") || ip.startsWith("fd") || ip.startsWith("fe80:");
+}
+
 export function listLanAddresses() {
   const result = [];
   for (const entries of Object.values(networkInterfaces())) {
@@ -112,6 +119,7 @@ export function createAgentServer({
   const requests = new Map();
   const server = createServer(async (req, res) => {
     const ip = req.socket.remoteAddress || "unknown";
+    if (!isPrivateLanAddress(ip)) return json(res, 403, { error: "Private LAN connections only." });
     const now = clock();
     const recent = (requests.get(ip) || []).filter(t => now - t < WINDOW_MS);
     if (recent.length >= MAX_REQUESTS) return json(res, 429, { error: "Too many requests." });
