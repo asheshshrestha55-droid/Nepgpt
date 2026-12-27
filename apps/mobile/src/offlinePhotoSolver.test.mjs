@@ -99,6 +99,11 @@ describe('offline linear algebra solver', () => {
     assert.match(solveOfflineLinearEquations('x / 2 + 3 = 5') || '', /x = 4/);
   });
 
+  it('handles grouped fractional equations and negative coefficients', () => {
+    assert.match(solveOfflineLinearEquations('(x + 1) / 2 = 3') || '', /x = 5/);
+    assert.match(solveOfflineLinearEquations('-2x + 4 = 10') || '', /x = -3/);
+  });
+
   it('does not guess answers for nonlinear or invalid equations', () => {
     assert.equal(solveOfflineLinearEquations('x * x = 9'), null);
     assert.equal(solveOfflineLinearEquations('x + 2 = x + 2'), null);
