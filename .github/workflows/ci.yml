@@ -49,6 +49,23 @@ jobs:
       - name: Test Android chat interaction reliability
         run: npm run test:mobile-interactions --workspace @nepgpt/mobile
 
+  windows-companion-tests:
+    name: Test Windows PC companion pairing and command safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Run Windows companion API and security tests
+        working-directory: apps/desktop
+        run: npm test
+
   web-build-and-smoke-test:
     name: Build and smoke-test web app
     runs-on: ubuntu-latest
