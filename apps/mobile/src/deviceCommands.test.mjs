@@ -32,3 +32,12 @@ test('supports maps and web search and rejects unrelated text', () => {
   assert.equal(parseDeviceCommand('explain photosynthesis') , null);
   assert.equal(parseDeviceCommand('x'.repeat(501)), null);
 });
+
+test('recognizes explicit Windows PC app and media commands', () => {
+  assert.deepEqual(parseDeviceCommand('open Chrome on my PC'), { type: 'pc', action: 'open-app', app: 'chrome', label: 'open chrome on your PC' });
+  assert.equal(parseDeviceCommand('open calculator on my computer')?.type, 'pc');
+  assert.equal(parseDeviceCommand('volume up on my PC')?.type, 'pc');
+  assert.equal(parseDeviceCommand('pause music on my PC')?.type, 'pc');
+  assert.equal(parseDeviceCommand('lock my PC')?.type, 'pc');
+  assert.equal(parseDeviceCommand('open secret app on my PC'), null);
+});
