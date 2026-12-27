@@ -113,18 +113,18 @@ function extractPercentageAnswers(normalized: string): Array<{ expression: strin
 }
 function extractLinearEquationAnswers(text: string): Array<{ expression: string; answer: number; position: number }> {
   const answers: Array<{ expression: string; answer: number; position: number }> = [];
-  const equationPattern = /(?:^|[^A-Za-z])([0-9xX().+\\-*/^ \\t]+=[0-9xX().+\\-*/^ \\t]+)(?=$|[^A-Za-z])/g;
+  const equationPattern = /(?:^|[^A-Za-z])([0-9xX().+\-*/^ \t]+=[0-9xX().+\-*/^ \t]+)(?=$|[^A-Za-z])/g;
 
   function evaluateAt(expression: string, value: number): number | null {
     // Accept conventional implicit multiplication such as 2x and x(3 + 1).
     const explicit = expression
-      .replace(/([0-9)])\\s*[xX]/g, '$1*x')
-      .replace(/[xX]\\s*([0-9(])/g, 'x*$1')
+      .replace(/([0-9)])\s*[xX]/g, '$1*x')
+      .replace(/[xX]\s*([0-9(])/g, 'x*$1')
       .replace(/[xX]/g, String(value));
     return evaluateArithmetic(explicit);
   }
 
-  for (const line of text.split(/\\r?\\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     for (const match of line.matchAll(equationPattern)) {
       const expression = match[1].trim();
       const sides = expression.split('=');
