@@ -262,6 +262,8 @@ export function solveOfflinePhotoQuestion(recognizedText: string): string {
 }
 
 export function solveOfflineTextQuestion(question: string): string | null {
+  const algebraAnswer = solveOfflineLinearEquations(question);
+  if (algebraAnswer) return algebraAnswer;
   const answers = extractArithmeticAnswers(question);
   if (!answers.length) return null;
   const solutions = answers.map(({ expression, answer }) => `${expression} = ${answer}`).join('\n');
