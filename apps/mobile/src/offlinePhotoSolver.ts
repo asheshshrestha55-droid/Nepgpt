@@ -251,7 +251,7 @@ function formatNumber(value: number): string {
 
 export function solveOfflineLinearEquations(question: string): string | null {
   const normalized = normalizeMathText(question);
-  const solutions = normalized.split(/\\r?\\n/)
+  const solutions = normalized.split(/\r?\n/)
     .map(solveLinearEquationLine)
     .filter((item): item is NonNullable<ReturnType<typeof solveLinearEquationLine>> => item !== null)
     .slice(0, 4);
