@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractArithmeticAnswers, solveOfflinePhotoQuestion, solveOfflineTextQuestion } from './offlinePhotoSolver.ts';
+import { extractArithmeticAnswers, solveOfflinePhotoQuestion, solveOfflineTextQuestion, solveOfflineLinearEquations } from './offlinePhotoSolver.ts';
 
 describe('offline arithmetic solver', () => {
   it('solves basic arithmetic and respects operator precedence', () => {
@@ -77,5 +77,28 @@ describe('offline text arithmetic solver', () => {
 
   it('returns null for non-arithmetic questions', () => {
     assert.equal(solveOfflineTextQuestion('Explain photosynthesis'), null);
+  });
+});
+
+describe('offline linear algebra solver', () => {
+  it('solves one-step and multi-step linear equations', () => {
+    assert.match(solveOfflineLinearEquations('2x + 3 = 11') || '', /x = 4/);
+    assert.match(solveOfflineLinearEquations('3(x - 2) = 12') || '', /x = 6/);
+    assert.match(solveOfflineLinearEquations('2x + 5 = x + 9') || '', /x = 4/);
+  });
+
+  it('supports equations with variables on both sides and fractional answers', () => {
+    assert.match(solveOfflineLinearEquations('5x = 2x + 7') || '', /x = 2\.33333333/);
+    assert.match(solveOfflineLinearEquations('x / 2 + 3 = 5') || '', /x = 4/);
+  });
+
+  it('does not guess answers for nonlinear or invalid equations', () => {
+    assert.equal(solveOfflineLinearEquations('x * x = 9'), null);
+    assert.equal(solveOfflineLinearEquations('x + 2 = x + 2'), null);
+    assert.equal(solveOfflineLinearEquations('x / 0 = 2'), null);
+  });
+
+  it('uses the algebra solver automatically in offline chat text answers', () => {
+    assert.match(solveOfflineTextQuestion('Solve 2x + 3 = 11') || '', /x = 4/);
   });
 });
