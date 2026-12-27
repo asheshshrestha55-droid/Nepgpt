@@ -23,7 +23,7 @@ test('pairing validates PIN and stores only a returned session token', async () 
 test('commands use bearer authentication and reject failed requests', async () => {
   await sendWindowsPcCommand('192.168.1.20:8765', 'b'.repeat(64), 'volume-up', undefined, async (url, options) => {
     assert.equal(url, 'http://192.168.1.20:8765/command');
-    assert.equal((options?.headers as Record<string, string>).authorization, `Bearer ${'b'.repeat(64)}`);
+    assert.equal((options?.headers).authorization, `Bearer ${'b'.repeat(64)}`);
     return new Response('{}', { status: 200 });
   });
   await assert.rejects(() => sendWindowsPcCommand('192.168.1.20:8765', 'b'.repeat(64), 'volume-up', undefined, async () => new Response(JSON.stringify({ error: 'Pair first' }), { status: 401 })), /Pair first/);
