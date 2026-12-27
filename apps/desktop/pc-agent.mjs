@@ -37,7 +37,7 @@ const POWERSHELL_PREFIX = [
 export function isPrivateLanAddress(address = "") {
   const ip = address.replace(/^::ffff:/i, "");
   return ip === "::1" || ip.startsWith("127.") || ip.startsWith("10.")
-    || ip.startsWith("192.168.") || /^172\\.(1[6-9]|2\\d|3[01])\\./.test(ip)
+    || ip.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[01])\./.test(ip)
     || ip.startsWith("fc") || ip.startsWith("fd") || ip.startsWith("fe80:");
 }
 
