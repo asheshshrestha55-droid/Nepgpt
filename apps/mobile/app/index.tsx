@@ -17,6 +17,8 @@ import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
 import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import * as IntentLauncher from 'expo-intent-launcher';
+import { parseDeviceCommand, type DeviceCommand } from '../src/deviceCommands';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
 type PhotoAttachment = { uri: string; dataUrl: string };
@@ -471,9 +473,79 @@ export default function Home() {
     });
   }
 
+  async function executeDeviceCommand(command: DeviceCommand): Promise<string> {
+    if (command.type === 'settings') {
+      if (Platform.OS === 'android') await IntentLauncher.startActivityAsync(command.action);
+      else await Linking.openSettings();
+      return command.note || `Opened ${command.label}. Android keeps final setting changes under your control.`;
+    }
+    if (command.type === 'app') {
+      if (Platform.OS === 'android') {
+        try { IntentLauncher.openApplication(command.packageName); }
+        catch { await Linking.openURL(command.url); }
+      } else {
+        await Linking.openURL(command.url);
+      }
+      return `Requested ${command.label} to open.`;
+    }
+    if (command.type === 'alarm') {
+      if (Platform.OS !== 'android') throw new Error('Creating alarms by voice is currently supported on Android only.');
+      await IntentLauncher.startActivityAsync('android.intent.action.SET_ALARM', {
+        extra: {
+          'android.intent.extra.alarm.HOUR': command.hour,
+          'android.intent.extra.alarm.MINUTES': command.minute,
+          'android.intent.extra.alarm.MESSAGE': 'NepGPT alarm',
+        },
+      });
+      return `Sent a request to Clock for an alarm at ${String(command.hour).padStart(2, '0')}:${String(command.minute).padStart(2, '0')}. Check the Clock app to confirm it was saved.`;
+    }
+    if (command.type === 'timer') {
+      if (Platform.OS !== 'android') throw new Error('Creating timers by voice is currently supported on Android only.');
+      await IntentLauncher.startActivityAsync('android.intent.action.SET_TIMER', {
+        extra: {
+          'android.intent.extra.alarm.LENGTH': command.seconds,
+          'android.intent.extra.alarm.MESSAGE': 'NepGPT timer',
+        },
+      });
+      return `Sent a request to Clock for a ${command.seconds}-second timer. Check the Clock app to confirm it started.`;
+    }
+    if (command.type === 'call') {
+      await Linking.openURL(`tel:${command.number}`);
+      return `Opened the dialer for ${command.number}. Review the number and tap Call yourself.`;
+    }
+    if (command.type === 'sms') {
+      await Linking.openURL(`sms:${command.number}?body=${encodeURIComponent(command.body)}`);
+      return 'Opened a message draft. Review it and tap Send yourself; NepGPT never sends it automatically.';
+    }
+    if (command.type === 'navigate') {
+      await Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(command.destination)}`);
+      return `Opened map directions to ${command.destination}.`;
+    }
+    await Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(command.query)}`);
+    return `Opened web search for ${command.query}.`;
+  }
+
   async function send() {
     const value = text.trim();
     if ((!value && !attachment) || busy || !token) return;
+    if (!attachment) {
+      const deviceCommand = parseDeviceCommand(value);
+      if (deviceCommand) {
+        if (isListening) ExpoSpeechRecognitionModule.stop();
+        setMessages(current => [...current, { id: String(Date.now()), role: 'user', content: value }]);
+        setText(''); setError(''); setVoiceError(''); setBusy(true); setBusyLabel('Opening device control…');
+        try {
+          const reply = await executeDeviceCommand(deviceCommand);
+          setMessages(current => [...current, { id: String(Date.now() + 1), role: 'assistant', content: reply }]);
+          speakReply(reply);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'NepGPT could not complete that device action.');
+        } finally {
+          setBusy(false); setBusyLabel('NepGPT is thinking…');
+        }
+        return;
+      }
+    }
     if (!attachment && chatMode === 'online' && isGraphicGenerationPrompt(value)) {
       if (isListening) ExpoSpeechRecognitionModule.stop();
       const userGraphicRequest: Message = { id: String(Date.now()), role: 'user', content: value };
