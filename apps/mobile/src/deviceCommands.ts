@@ -53,20 +53,23 @@ export function parseDeviceCommand(raw: string): DeviceCommand | null {
   const input = normalize(raw);
   if (!input || input.length > 500) return null;
 
-  const pcContext = /(?:\b(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)\b|\bpc\s+(?:मा|में)|(?:मेरो|मेरा)\s+(?:कम्प्युटर|कंप्यूटर)|\bpcで)/i.test(input);
+  const pcContext = /(?:\b(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)\b|\bpc\s+(?:मा|में)|(?:मेरो|मेरा|मेरे)\s+(?:कम्प्युटर|कम्प्युटरमा|कंप्यूटर|कंप्यूटर में|कंप्यूटर पर)|\bpcで)/i.test(input);
   if (pcContext) {
-    const openPc = input.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:my\s+)?(calculator|notepad|file explorer|explorer|paint|chrome|google chrome|edge|microsoft edge|browser|settings|vscode|vs code|terminal)\s+(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)$/i);
+    const openPc = input.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:my\s+)?(calculator|notepad|file explorer|explorer|paint|chrome|google chrome|edge|microsoft edge|browser|settings|vscode|vs code|terminal)\s+(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)$/i)
+      || input.match(/^(?:मेरो|मेरा|मेरे)\s+(?:कम्प्युटरमा|कंप्यूटर में|कंप्यूटर पर)\s+(क्रोम|कैलकुलेटर|नोटपैड|एज)\s+(?:खोल|खोलो|खोल्नुहोस्)$/)
+      || input.match(/^pcで(chrome|calculator|notepad|edge)を開いて$/);
     if (openPc) {
-      const app = ({ 'file explorer': 'explorer', explorer: 'explorer', 'google chrome': 'chrome', 'microsoft edge': 'edge', 'vs code': 'vscode' } as Record<string, string>)[openPc[1].toLowerCase()] || openPc[1].toLowerCase();
+      const aliases: Record<string, string> = { 'file explorer': 'explorer', explorer: 'explorer', 'google chrome': 'chrome', 'microsoft edge': 'edge', 'vs code': 'vscode', 'क्रोम': 'chrome', 'कैलकुलेटर': 'calculator', 'नोटपैड': 'notepad', 'एज': 'edge' };
+      const app = aliases[openPc[1].toLowerCase()] || openPc[1].toLowerCase();
       return { type: 'pc', action: 'open-app', app, label: `open ${app} on your PC` };
     }
-    if (/\b(?:volume up|increase (?:the )?volume|louder)\b/i.test(input)) return { type: 'pc', action: 'volume-up', label: 'increase PC volume' };
-    if (/\b(?:volume down|decrease (?:the )?volume|quieter)\b/i.test(input)) return { type: 'pc', action: 'volume-down', label: 'decrease PC volume' };
-    if (/\b(?:mute|silence)\b/i.test(input)) return { type: 'pc', action: 'mute', label: 'mute PC' };
-    if (/\b(?:pause|play|play or pause)\b/i.test(input)) return { type: 'pc', action: 'play-pause', label: 'toggle PC media playback' };
-    if (/\b(?:next track|next song)\b/i.test(input)) return { type: 'pc', action: 'next-track', label: 'next PC track' };
-    if (/\b(?:previous track|previous song)\b/i.test(input)) return { type: 'pc', action: 'previous-track', label: 'previous PC track' };
-    if (/\b(?:lock|lock down)\s+(?:my\s+)?(?:pc|computer|windows|desktop)\b/i.test(input)) return { type: 'pc', action: 'lock', label: 'lock your PC' };
+    if (/\b(?:volume up|increase (?:the )?volume|louder)\b|(?:आवाज|ध्वनि)\s*(?:बढाऊ|बढ़ाओ|तेज करो)|音量を上げて/i.test(input)) return { type: 'pc', action: 'volume-up', label: 'increase PC volume' };
+    if (/\b(?:volume down|decrease (?:the )?volume|quieter)\b|(?:आवाज|ध्वनि)\s*(?:घटाऊ|कम करो)|音量を下げて/i.test(input)) return { type: 'pc', action: 'volume-down', label: 'decrease PC volume' };
+    if (/\b(?:mute|silence)\b|(?:आवाज|ध्वनि)\s*(?:बन्द|बंद|मौन)|ミュート/i.test(input)) return { type: 'pc', action: 'mute', label: 'mute PC' };
+    if (/\b(?:pause|play|play or pause)\b|(?:गीत|संगीत)\s*(?:रोक|चलाऊ)|(?:गाना|संगीत)\s*(?:रोक|चलाओ)|再生.*(?:停止|して)|一時停止/i.test(input)) return { type: 'pc', action: 'play-pause', label: 'toggle PC media playback' };
+    if (/\b(?:next track|next song)\b|अर्को गीत|अगला गाना|次の曲/i.test(input)) return { type: 'pc', action: 'next-track', label: 'next PC track' };
+    if (/\b(?:previous track|previous song)\b|अघिल्लो गीत|पिछला गाना|前の曲/i.test(input)) return { type: 'pc', action: 'previous-track', label: 'previous PC track' };
+    if (/\b(?:lock|lock down)\s+(?:my\s+)?(?:pc|computer|windows|desktop)\b|(?:मेरो|मेरे)\s+(?:कम्प्युटर|कंप्यूटर)\s*(?:लक|लकडाउन)|PCをロック/i.test(input)) return { type: 'pc', action: 'lock', label: 'lock your PC' };
   }
 
   if (/^(?:open|show)\s+(?:the\s+)?(?:settings|setting)$|^(?:सेटिङ|सेटिंग)\s*(?:खोल|खोलो|खोल्नुहोस्)$|^設定を開いて$/.test(input)) {
