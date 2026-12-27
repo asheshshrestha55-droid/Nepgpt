@@ -1,0 +1,28 @@
+name: NepGPT Windows Companion
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/pc-companion/**"
+      - ".github/workflows/windows-companion.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/pc-companion/**"
+      - ".github/workflows/windows-companion.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Windows companion unit tests
+        working-directory: apps/pc-companion
+        run: npm test
