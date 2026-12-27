@@ -85,9 +85,9 @@ describe('offline text arithmetic solver', () => {
   });
 
   it('normalizes full-width and Devanagari digits in linear equations', () => {
-    assert.deepEqual(extractArithmeticAnswers('２x + ３ = ７\n२x + ३ = ७'), [
+    assert.deepEqual(extractArithmeticAnswers('２x + ３ = ７\n३x + २ = ८'), [
       { expression: '2x + 3 = 7', answer: 2 },
-      { expression: '2x + 3 = 7', answer: 2 },
+      { expression: '3x + 2 = 8', answer: 2 },
     ]);
   });
 
