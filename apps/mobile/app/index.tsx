@@ -17,6 +17,9 @@ import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
 import { answerPhotoWithOfflineVision, answerTextWithOfflineVision, downloadOfflineVisionModel, getOfflineVisionModelStatus, OFFLINE_VISION_MODEL_SIZE_LABEL } from '../src/offlineVision';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import * as IntentLauncher from 'expo-intent-launcher';
+import { parseDeviceCommand, type DeviceCommand } from '../src/deviceCommands';
+import { pairWindowsPc, sendWindowsPcCommand } from '../src/pcCompanion';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; imageUri?: string };
 type PhotoAttachment = { uri: string; dataUrl: string };
@@ -26,6 +29,8 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'https://nepgpt.onrender.com
 const TOKEN_KEY = 'nepgpt_session_token';
 const COOKIE_KEY = 'nepgpt_session_cookie';
 const VOICE_REPLIES_KEY = 'nepgpt_voice_replies_enabled';
+const PC_ADDRESS_KEY = 'nepgpt_pc_address';
+const PC_TOKEN_KEY = 'nepgpt_pc_token';
 const REQUIRED_VOICE_LANGUAGES: VoiceLanguage[] = [
   { code: 'ne-NP', label: 'नेपाली' },
   { code: 'hi-IN', label: 'हिन्दी' },
@@ -141,6 +146,12 @@ export default function Home() {
   const [offlineVisionDownloading, setOfflineVisionDownloading] = useState(false);
   const [offlineVisionProgress, setOfflineVisionProgress] = useState(0);
   const [updateCheckBusy, setUpdateCheckBusy] = useState(false);
+  const [showPcPairing, setShowPcPairing] = useState(false);
+  const [pcAddress, setPcAddress] = useState('');
+  const [pcPin, setPcPin] = useState('');
+  const [pcToken, setPcToken] = useState('');
+  const [pcBusy, setPcBusy] = useState(false);
+  const [pcError, setPcError] = useState('');
 
   useSpeechRecognitionEvent('start', () => {
     if (voiceStartTimer.current) clearTimeout(voiceStartTimer.current);
@@ -176,6 +187,16 @@ export default function Home() {
       setVoiceError(`${explanation}${detail}`);
     }
   });
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([SecureStore.getItemAsync(PC_ADDRESS_KEY), SecureStore.getItemAsync(PC_TOKEN_KEY)]).then(([address, savedToken]) => {
+      if (!active) return;
+      if (address) setPcAddress(address);
+      if (savedToken) setPcToken(savedToken);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -471,9 +492,105 @@ export default function Home() {
     });
   }
 
+  async function connectWindowsPc() {
+    if (pcBusy) return;
+    setPcBusy(true); setPcError('');
+    try {
+      const paired = await pairWindowsPc(pcAddress, pcPin);
+      await SecureStore.setItemAsync(PC_ADDRESS_KEY, paired.address);
+      await SecureStore.setItemAsync(PC_TOKEN_KEY, paired.token);
+      setPcAddress(paired.address); setPcToken(paired.token); setPcPin('');
+      setShowPcPairing(false);
+      Alert.alert('Windows PC connected', 'NepGPT is paired with your PC on this local network. Keep the Windows companion running.');
+    } catch (err) {
+      setPcError(err instanceof Error ? err.message : 'Could not connect to the Windows PC.');
+    } finally { setPcBusy(false); }
+  }
+
+  async function disconnectWindowsPc() {
+    await SecureStore.deleteItemAsync(PC_ADDRESS_KEY);
+    await SecureStore.deleteItemAsync(PC_TOKEN_KEY);
+    setPcToken(''); setPcPin(''); setPcError('');
+  }
+
+  async function executeDeviceCommand(command: DeviceCommand): Promise<string> {
+    if (command.type === 'pc') {
+      if (!pcAddress || !pcToken) throw new Error('Connect your Windows PC from the NepGPT sidebar before using PC voice commands.');
+      await sendWindowsPcCommand(pcAddress, pcToken, command.action, command.app);
+      return `Sent the command to your Windows PC: ${command.label}.`;
+    }
+    if (command.type === 'settings') {
+      if (Platform.OS === 'android') await IntentLauncher.startActivityAsync(command.action);
+      else await Linking.openSettings();
+      return command.note || `Opened ${command.label}. Android keeps final setting changes under your control.`;
+    }
+    if (command.type === 'app') {
+      if (Platform.OS === 'android') {
+        try { IntentLauncher.openApplication(command.packageName); }
+        catch { await Linking.openURL(command.url); }
+      } else {
+        await Linking.openURL(command.url);
+      }
+      return `Requested ${command.label} to open.`;
+    }
+    if (command.type === 'alarm') {
+      if (Platform.OS !== 'android') throw new Error('Creating alarms by voice is currently supported on Android only.');
+      await IntentLauncher.startActivityAsync('android.intent.action.SET_ALARM', {
+        extra: {
+          'android.intent.extra.alarm.HOUR': command.hour,
+          'android.intent.extra.alarm.MINUTES': command.minute,
+          'android.intent.extra.alarm.MESSAGE': 'NepGPT alarm',
+        },
+      });
+      return `Sent a request to Clock for an alarm at ${String(command.hour).padStart(2, '0')}:${String(command.minute).padStart(2, '0')}. Check the Clock app to confirm it was saved.`;
+    }
+    if (command.type === 'timer') {
+      if (Platform.OS !== 'android') throw new Error('Creating timers by voice is currently supported on Android only.');
+      await IntentLauncher.startActivityAsync('android.intent.action.SET_TIMER', {
+        extra: {
+          'android.intent.extra.alarm.LENGTH': command.seconds,
+          'android.intent.extra.alarm.MESSAGE': 'NepGPT timer',
+        },
+      });
+      return `Sent a request to Clock for a ${command.seconds}-second timer. Check the Clock app to confirm it started.`;
+    }
+    if (command.type === 'call') {
+      await Linking.openURL(`tel:${command.number}`);
+      return `Opened the dialer for ${command.number}. Review the number and tap Call yourself.`;
+    }
+    if (command.type === 'sms') {
+      await Linking.openURL(`sms:${command.number}?body=${encodeURIComponent(command.body)}`);
+      return 'Opened a message draft. Review it and tap Send yourself; NepGPT never sends it automatically.';
+    }
+    if (command.type === 'navigate') {
+      await Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(command.destination)}`);
+      return `Opened map directions to ${command.destination}.`;
+    }
+    await Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(command.query)}`);
+    return `Opened web search for ${command.query}.`;
+  }
+
   async function send() {
     const value = text.trim();
     if ((!value && !attachment) || busy || !token) return;
+    if (!attachment) {
+      const deviceCommand = parseDeviceCommand(value);
+      if (deviceCommand) {
+        if (isListening) ExpoSpeechRecognitionModule.stop();
+        setMessages(current => [...current, { id: String(Date.now()), role: 'user', content: value }]);
+        setText(''); setError(''); setVoiceError(''); setBusy(true); setBusyLabel('Opening device control…');
+        try {
+          const reply = await executeDeviceCommand(deviceCommand);
+          setMessages(current => [...current, { id: String(Date.now() + 1), role: 'assistant', content: reply }]);
+          speakReply(reply);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'NepGPT could not complete that device action.');
+        } finally {
+          setBusy(false); setBusyLabel('NepGPT is thinking…');
+        }
+        return;
+      }
+    }
     if (!attachment && chatMode === 'online' && isGraphicGenerationPrompt(value)) {
       if (isListening) ExpoSpeechRecognitionModule.stop();
       const userGraphicRequest: Message = { id: String(Date.now()), role: 'user', content: value };
@@ -773,12 +890,29 @@ export default function Home() {
               </Pressable>
             )} />
             <View style={{ borderTopWidth: 1, borderTopColor: '#343434', paddingTop: 13, gap: 12 }}>
+              <Pressable onPress={() => { setShowSidebar(false); setShowPcPairing(true); setPcError(''); }}><Text style={{ color: '#d4d4d8' }}>{pcToken ? '🖥 Windows PC · Connected' : '🖥 Connect Windows PC'}</Text></Pressable>
               <Pressable onPress={() => { setShowSidebar(false); setShowVoiceLanguages(true); }}><Text style={{ color: '#d4d4d8' }}>Voice language · {voiceLanguage}</Text></Pressable>
               <Pressable onPress={() => void checkForUpdates(true)} disabled={updateCheckBusy}><Text style={{ color: '#d4d4d8' }}>{updateCheckBusy ? 'Checking for updates…' : '↻ Check for Updates'}</Text></Pressable>
               <Pressable onPress={() => { setShowSidebar(false); void signOut(); }}><Text style={{ color: '#fca5a5' }}>Sign out</Text></Pressable>
             </View>
           </View>
           <Pressable style={{ flex: 1 }} onPress={() => setShowSidebar(false)} accessibilityLabel="Close sidebar" />
+        </View>
+      </Modal>
+
+      <Modal visible={showPcPairing} transparent animationType="fade" onRequestClose={() => setShowPcPairing(false)}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 22, backgroundColor: 'rgba(0,0,0,0.72)' }}>
+          <View style={{ backgroundColor: '#202020', borderRadius: 18, padding: 20, borderWidth: 1, borderColor: '#454545' }}>
+            <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', marginBottom: 8 }}>Connect Windows PC</Text>
+            <Text style={{ color: '#a1a1aa', fontSize: 13, lineHeight: 19, marginBottom: 14 }}>Run the NepGPT Windows Companion on your PC. Enter the local address and the one-time six-digit code shown in its PowerShell window. Both devices must use the same trusted private Wi-Fi network.</Text>
+            <TextInput value={pcAddress} onChangeText={setPcAddress} autoCapitalize="none" autoCorrect={false} placeholder="192.168.1.20:8765" placeholderTextColor="#777" style={{ color: '#fff', backgroundColor: '#303030', borderRadius: 10, padding: 13, marginBottom: 9 }} />
+            <TextInput value={pcPin} onChangeText={setPcPin} keyboardType="number-pad" maxLength={6} placeholder="6-digit pairing code" placeholderTextColor="#777" style={{ color: '#fff', backgroundColor: '#303030', borderRadius: 10, padding: 13, marginBottom: 9 }} />
+            {!!pcError && <Text style={{ color: '#fca5a5', fontSize: 12, marginBottom: 10 }}>{pcError}</Text>}
+            <Pressable onPress={() => void connectWindowsPc()} disabled={pcBusy} style={{ backgroundColor: '#52525b', padding: 13, borderRadius: 10, alignItems: 'center', marginBottom: 9 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{pcBusy ? 'Connecting…' : 'Pair Windows PC'}</Text></Pressable>
+            {pcToken ? <Pressable onPress={() => void disconnectWindowsPc()} style={{ padding: 10, alignItems: 'center' }}><Text style={{ color: '#fca5a5' }}>Disconnect this PC</Text></Pressable> : null}
+            <Pressable onPress={() => setShowPcPairing(false)} style={{ padding: 10, alignItems: 'center' }}><Text style={{ color: '#d4d4d8' }}>Close</Text></Pressable>
+            <Text style={{ color: '#777', fontSize: 11, lineHeight: 16, marginTop: 4 }}>Local-network HTTP pairing is for a trusted home network only. Never use public Wi-Fi or expose the companion port to the internet.</Text>
+          </View>
         </View>
       </Modal>
 
