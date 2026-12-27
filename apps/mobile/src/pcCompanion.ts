@@ -1,4 +1,4 @@
-const PRIVATE_IPV4 = /^(?:10\\.(?:\\d{1,3}\\.){2}\\d{1,3}|192\\.168\\.(?:\\d{1,3}\\.)\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01])\\.(?:\\d{1,3}\\.)\\d{1,3})$/;
+const PRIVATE_IPV4 = /^(?:10\.(?:\d{1,3}\.){2}\d{1,3}|192\.168\.(?:\d{1,3}\.)\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.(?:\d{1,3}\.)\d{1,3})$/;
 
 export function normalizePcAddress(input: string): string {
   const raw = input.trim();
@@ -14,7 +14,7 @@ export function normalizePcAddress(input: string): string {
 
 export async function pairWindowsPc(address: string, pin: string, fetcher: typeof fetch = fetch): Promise<{ address: string; token: string }> {
   const baseUrl = normalizePcAddress(address);
-  if (!/^\\d{6}$/.test(pin.trim())) throw new Error('Enter the six-digit pairing code shown on your PC.');
+  if (!/^\d{6}$/.test(pin.trim())) throw new Error('Enter the six-digit pairing code shown on your PC.');
   const response = await fetcher(`${baseUrl}/pair`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
