@@ -41,6 +41,7 @@ test('recognizes explicit Windows PC app and media commands', () => {
   assert.equal(parseDeviceCommand('lock my PC')?.type, 'pc');
   assert.equal(parseDeviceCommand('मेरे कंप्यूटर में क्रोम खोलो')?.type, 'pc');
   assert.equal(parseDeviceCommand('PCでChromeを開いて')?.type, 'pc');
+  assert.equal(parseDeviceCommand('PCの音量を上げて')?.type, 'pc');
   assert.equal(parseDeviceCommand('音量を上げて on my PC')?.type, 'pc');
   assert.equal(parseDeviceCommand('open secret app on my PC'), null);
 });
