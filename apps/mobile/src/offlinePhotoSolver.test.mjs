@@ -87,6 +87,13 @@ describe('offline linear algebra solver', () => {
     assert.match(solveOfflineLinearEquations('2x + 5 = x + 9') || '', /x = 4/);
   });
 
+  it('shows the simplified equation, collected terms, and division step', () => {
+    const answer = solveOfflineLinearEquations('2x + 3 = 11') || '';
+    assert.match(answer, /Step 1 — simplify both sides: 2x \+ 3 = 11/);
+    assert.match(answer, /Step 2 — collect x terms and constants: 2x = 8/);
+    assert.match(answer, /Step 3 — divide by 2: x = 4/);
+  });
+
   it('supports equations with variables on both sides and fractional answers', () => {
     assert.match(solveOfflineLinearEquations('5x = 2x + 7') || '', /x = 2\.33333333/);
     assert.match(solveOfflineLinearEquations('x / 2 + 3 = 5') || '', /x = 4/);
