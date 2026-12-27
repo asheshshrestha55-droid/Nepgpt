@@ -23,6 +23,22 @@ describe('bundled offline knowledge retrieval', () => {
     assert.ok(searchOfflineKnowledge('科学的方法と証拠').some((document) => document.id === 'science-ja'));
   });
 
+
+  it('retrieves expanded biology, physics and chemistry notes in all four offline languages', () => {
+    assert.equal(searchOfflineKnowledge('biology cells and DNA')[0]?.id, 'biology-en');
+    assert.equal(searchOfflineKnowledge('नेपाली जीवविज्ञान कोष र डीएनए')[0]?.id, 'biology-ne');
+    assert.equal(searchOfflineKnowledge('हिंदी भौतिकी गति और बल')[0]?.id, 'physics-hi');
+    assert.equal(searchOfflineKnowledge('日本語 化学 原子と分子')[0]?.id, 'chemistry-ja');
+    assert.equal(searchOfflineKnowledge('नेपाली रसायनशास्त्र परमाणु')[0]?.id, 'chemistry-ne');
+  });
+
+  it('retrieves computing and critical-thinking references without network access', () => {
+    assert.equal(searchOfflineKnowledge('computer science algorithm debugging')[0]?.id, 'computing-en');
+    assert.equal(searchOfflineKnowledge('हिंदी कंप्यूटर विज्ञान एल्गोरिदम')[0]?.id, 'computing-hi');
+    assert.equal(searchOfflineKnowledge('नेपाली आलोचनात्मक सोच प्रमाण तर्क')[0]?.id, 'critical-thinking-ne');
+    assert.equal(searchOfflineKnowledge('批判的思考と証拠')[0]?.id, 'critical-thinking-ja');
+  });
+
   it('formats local answers in the detected language and labels the library limitation', () => {
     assert.match(answerOfflineKnowledgeQuestion('नेपाली व्याकरण') || '', /उपकरणमै उपलब्ध ज्ञानबाट/);
     assert.match(answerOfflineKnowledgeQuestion('नेपालको भूगोल') || '', /उपकरणमै उपलब्ध ज्ञानबाट/);

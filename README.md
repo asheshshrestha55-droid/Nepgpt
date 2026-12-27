@@ -32,7 +32,8 @@ The Expo client calls the same web API. Set `EXPO_PUBLIC_API_URL` to the deploye
 - Persistent conversations, accounts, and user feedback using a dedicated NepGPT database.
 - Admin-only knowledge document ingestion with source, license, and review metadata.
 - Stronger semantic/vector retrieval and live, cited web search for current affairs.
-- Automated multilingual, retrieval, safety, and regression tests.
+- Expanded on-device subject library covering mathematics, biology, physics, chemistry, computer science, critical thinking, study skills, science, and Nepal knowledge in English, Nepali, Hindi, and Japanese.
+- Automated multilingual retrieval, offline arithmetic, retrieval, safety, and regression tests.
 
 ## Deployment
 The Render web service needs `GROQ_API_KEY` configured as a server-side environment variable. Never commit API keys or expose them through `NEXT_PUBLIC_*` variables.
