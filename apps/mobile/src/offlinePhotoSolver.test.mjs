@@ -75,6 +75,26 @@ describe('offline text arithmetic solver', () => {
     assert.match(solveOfflineTextQuestion('80の25%') || '', /25% of 80 = 20/);
   });
 
+  it('solves single-variable linear equations with x on either or both sides', () => {
+    assert.deepEqual(extractArithmeticAnswers('Solve 2x + 3 = 7\\n3x - 2 = x + 8\\nx / 2 = 4'), [
+      { expression: '2x + 3 = 7', answer: 2 },
+      { expression: '3x - 2 = x + 8', answer: 5 },
+      { expression: 'x / 2 = 4', answer: 8 },
+    ]);
+    assert.match(solveOfflineTextQuestion('Solve 2x + 3 = 7') || '', /2x \\+ 3 = 7 = 2/);
+  });
+
+  it('normalizes full-width and Devanagari digits in linear equations', () => {
+    assert.deepEqual(extractArithmeticAnswers('２x + ３ = ７\\n२x + ३ = ७'), [
+      { expression: '2x + 3 = 7', answer: 2 },
+      { expression: '2x + 3 = 7', answer: 2 },
+    ]);
+  });
+
+  it('does not guess nonlinear, undefined, or non-unique equations', () => {
+    assert.deepEqual(extractArithmeticAnswers('x^2 = 9\\n1/x = 2\\nx = x + 1'), []);
+  });
+
   it('returns null for non-arithmetic questions', () => {
     assert.equal(solveOfflineTextQuestion('Explain photosynthesis'), null);
   });
