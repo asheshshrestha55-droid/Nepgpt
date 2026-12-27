@@ -10,6 +10,7 @@ import * as Speech from 'expo-speech';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { generateCommunityImage, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
+import { isGraphicGenerationPrompt } from '../src/graphicDesign';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
@@ -472,6 +473,21 @@ export default function Home() {
   async function send() {
     const value = text.trim();
     if ((!value && !attachment) || busy || !token) return;
+    if (!attachment && chatMode === 'online' && isGraphicGenerationPrompt(value)) {
+      if (isListening) ExpoSpeechRecognitionModule.stop();
+      const userGraphicRequest: Message = { id: String(Date.now()), role: 'user', content: value };
+      setMessages(current => [...current, userGraphicRequest]);
+      setText(''); setError(''); setBusy(true); setBusyLabel('Art-directing your graphic…');
+      try {
+        const imageUri = await generateCommunityImage(value, setBusyLabel);
+        setMessages(current => [...current, { id: String(Date.now() + 1), role: 'assistant', content: 'Your graphic is ready. You can save it directly as a JPEG.', imageUri }]);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Graphic generation failed. Please try again.');
+      } finally {
+        setBusy(false); setBusyLabel('NepGPT is thinking…');
+      }
+      return;
+    }
     if (isListening) ExpoSpeechRecognitionModule.stop();
     const userMessage: Message = {
       id: String(Date.now()),
