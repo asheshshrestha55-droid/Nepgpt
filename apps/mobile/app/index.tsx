@@ -11,6 +11,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { generateCommunityImage, shareGeneratedImage, shareGeneratedPdf, shareGeneratedText } from '../src/generation';
 import { isGraphicGenerationPrompt } from '../src/graphicDesign';
+import { createLocalGraphic } from '../src/localGraphics';
 import { recognizePhotoOffline, solveOfflinePhotoQuestion } from '../src/offlinePhoto';
 import { solveOfflineTextQuestion } from '../src/offlinePhotoSolver';
 import { answerOfflineKnowledgeQuestion } from '../src/offlineKnowledge';
@@ -519,6 +520,14 @@ export default function Home() {
         return;
       }
       if (chatMode === 'offline') {
+        if (!attachment && isGraphicGenerationPrompt(value)) {
+          const graphic = createLocalGraphic(value);
+          await shareGeneratedText(graphic.svg, graphic.filename, 'image/svg+xml');
+          const localGraphicReply = `Created a vector graphic locally and opened the share/save sheet: ${graphic.filename} (${graphic.width} × ${graphic.height}). This works without internet or AI credits. SVG is an editable vector file; raster JPEG export is not included in this first offline pass.`;
+          setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: localGraphicReply }]);
+          speakReply(localGraphicReply);
+          return;
+        }
         const basicLocalAnswer = solveOfflineTextQuestion(value);
         if (basicLocalAnswer) {
           setMessages([...nextMessages, { id: String(Date.now() + 1), role: 'assistant', content: basicLocalAnswer }]);
