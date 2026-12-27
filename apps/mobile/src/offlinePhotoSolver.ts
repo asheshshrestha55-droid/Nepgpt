@@ -130,22 +130,27 @@ function extractLinearEquationAnswers(text: string): Array<{ expression: string;
       const sides = expression.split('=');
       if (sides.length !== 2 || !/[xX]/.test(expression)) continue;
       const [left, right] = sides.map((side) => side.trim());
-      const leftValues = [0, 1, 2, 3].map((value) => evaluateAt(left, value));
-      const rightValues = [0, 1, 2, 3].map((value) => evaluateAt(right, value));
+      // Start at x=1 so valid linear forms such as x/2 are supported.
+      // Sampling five points also rejects common nonlinear expressions.
+      const samplePoints = [1, 2, 3, 4, 5];
+      const leftValues = samplePoints.map((value) => evaluateAt(left, value));
+      const rightValues = samplePoints.map((value) => evaluateAt(right, value));
       if (leftValues.some((value) => value === null) || rightValues.some((value) => value === null)) continue;
 
       const l = leftValues as number[];
       const r = rightValues as number[];
       const leftSlope = l[1] - l[0];
       const rightSlope = r[1] - r[0];
+      const leftIntercept = l[0] - leftSlope;
+      const rightIntercept = r[0] - rightSlope;
       const linearTolerance = 1e-7;
-      const leftIsLinear = [2, 3].every((point) => Math.abs(l[point] - (l[0] + leftSlope * point)) < linearTolerance);
-      const rightIsLinear = [2, 3].every((point) => Math.abs(r[point] - (r[0] + rightSlope * point)) < linearTolerance);
+      const leftIsLinear = [2, 3, 4].every((index) => Math.abs(l[index] - (leftIntercept + leftSlope * (index + 1))) < linearTolerance);
+      const rightIsLinear = [2, 3, 4].every((index) => Math.abs(r[index] - (rightIntercept + rightSlope * (index + 1))) < linearTolerance);
       if (!leftIsLinear || !rightIsLinear) continue;
 
       const coefficient = leftSlope - rightSlope;
       if (Math.abs(coefficient) < linearTolerance) continue;
-      const answer = (r[0] - l[0]) / coefficient;
+      const answer = (rightIntercept - leftIntercept) / coefficient;
       if (!Number.isFinite(answer)) continue;
       answers.push({
         expression,
