@@ -53,10 +53,10 @@ export function parseDeviceCommand(raw: string): DeviceCommand | null {
   const input = normalize(raw);
   if (!input || input.length > 500) return null;
 
-  const pcContext = /(?:\b(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)\b|\bpc\s+(?:मा|में)|(?:मेरो|मेरा|मेरे)\s+(?:कम्प्युटर|कम्प्युटरमा|कंप्यूटर|कंप्यूटर में|कंप्यूटर पर)|\bpcで)/i.test(input);
+  const pcContext = /(?:\b(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)\b|\bpc\s+(?:मा|में)|(?:मेरो|मेरा|मेरे)\s+(?:कम्प्युटर|कम्प्युटरमा|कंप्यूटर|कंप्यूटर में|कंप्यूटर पर)|\bpc(?:で|の))/i.test(input);
   if (pcContext) {
     const openPc = input.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:my\s+)?(calculator|notepad|file explorer|explorer|paint|chrome|google chrome|edge|microsoft edge|browser|settings|vscode|vs code|terminal)\s+(?:on|in)\s+(?:my\s+)?(?:pc|computer|windows|desktop)$/i)
-      || input.match(/^(?:मेरो|मेरा|मेरे)\s+(?:कम्प्युटरमा|कंप्यूटर में|कंप्यूटर पर)\s+(क्रोम|कैलकुलेटर|नोटपैड|एज)\s+(?:खोल|खोलो|खोल्नुहोस्)$/)
+      || input.match(/^(?:मेरो|मेरा|मेरे)\s+(?:कम्प्युटरमा|कंप्यूटर में|कंप्यूटर पर)\s+(क्रोम|कैलकुलेटर|नोटपैड|एज|chrome|calculator|notepad|edge)\s+(?:खोल|खोलो|खोल्नुहोस्)$/)
       || input.match(/^pcで(chrome|calculator|notepad|edge)を開いて$/);
     if (openPc) {
       const aliases: Record<string, string> = { 'file explorer': 'explorer', explorer: 'explorer', 'google chrome': 'chrome', 'microsoft edge': 'edge', 'vs code': 'vscode', 'क्रोम': 'chrome', 'कैलकुलेटर': 'calculator', 'नोटपैड': 'notepad', 'एज': 'edge' };
