@@ -18,7 +18,10 @@
     "android": {
       "package": "com.nepgpt.app",
       "versionCode": 1,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "com.android.alarm.permission.SET_ALARM"
+      ]
     },
     "plugins": [
       "expo-router",
