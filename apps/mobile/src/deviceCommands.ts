@@ -6,7 +6,8 @@ export type DeviceCommand =
   | { type: 'call'; number: string; label: string }
   | { type: 'sms'; number: string; body: string; label: string }
   | { type: 'navigate'; destination: string; label: string }
-  | { type: 'search'; query: string; label: string };
+  | { type: 'search'; query: string; label: string }
+  | { type: 'pc'; action: string; app?: string; label: string };
 
 const APP_ALIASES: Record<string, { packageName: string; url: string; label: string }> = {
   youtube: { packageName: 'com.google.android.youtube', url: 'https://www.youtube.com', label: 'YouTube' },
@@ -51,6 +52,22 @@ function parseDuration(input: string): number | null {
 export function parseDeviceCommand(raw: string): DeviceCommand | null {
   const input = normalize(raw);
   if (!input || input.length > 500) return null;
+
+  const pcContext = /(?:\\b(?:on|in)\\s+(?:my\\s+)?(?:pc|computer|windows|desktop)\\b|\\bpc\\s+(?:मा|में)|(?:मेरो|मेरा)\\s+(?:कम्प्युटर|कंप्यूटर)|\\bpcで)/i.test(input);
+  if (pcContext) {
+    const openPc = input.match(/^(?:please\\s+)?(?:open|launch|start)\\s+(?:my\\s+)?(calculator|notepad|file explorer|explorer|paint|chrome|google chrome|edge|microsoft edge|browser|settings|vscode|vs code|terminal)\\s+(?:on|in)\\s+(?:my\\s+)?(?:pc|computer|windows|desktop)$/i);
+    if (openPc) {
+      const app = ({ 'file explorer': 'explorer', explorer: 'explorer', 'google chrome': 'chrome', 'microsoft edge': 'edge', 'vs code': 'vscode' } as Record<string, string>)[openPc[1].toLowerCase()] || openPc[1].toLowerCase();
+      return { type: 'pc', action: 'open-app', app, label: `open ${app} on your PC` };
+    }
+    if (/\\b(?:volume up|increase (?:the )?volume|louder)\\b/i.test(input)) return { type: 'pc', action: 'volume-up', label: 'increase PC volume' };
+    if (/\\b(?:volume down|decrease (?:the )?volume|quieter)\\b/i.test(input)) return { type: 'pc', action: 'volume-down', label: 'decrease PC volume' };
+    if (/\\b(?:mute|silence)\\b/i.test(input)) return { type: 'pc', action: 'mute', label: 'mute PC' };
+    if (/\\b(?:pause|play|play or pause)\\b/i.test(input)) return { type: 'pc', action: 'play-pause', label: 'toggle PC media playback' };
+    if (/\\b(?:next track|next song)\\b/i.test(input)) return { type: 'pc', action: 'next-track', label: 'next PC track' };
+    if (/\\b(?:previous track|previous song)\\b/i.test(input)) return { type: 'pc', action: 'previous-track', label: 'previous PC track' };
+    if (/\\b(?:lock|lock down)\\s+(?:my\\s+)?(?:pc|computer|windows|desktop)\\b/i.test(input)) return { type: 'pc', action: 'lock', label: 'lock your PC' };
+  }
 
   if (/^(?:open|show)\s+(?:the\s+)?(?:settings|setting)$|^(?:सेटिङ|सेटिंग)\s*(?:खोल|खोलो|खोल्नुहोस्)$|^設定を開いて$/.test(input)) {
     return { type: 'settings', action: 'android.settings.SETTINGS', label: 'phone settings' };
