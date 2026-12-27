@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAgentServer, createActionRunner, APP_ACTIONS } from "./pc-agent.mjs";
+import { createAgentServer, createActionRunner, APP_ACTIONS, isPrivateLanAddress } from "./pc-agent.mjs";
 
 async function withServer(options, fn) {
   const agent = createAgentServer(options);
@@ -75,4 +75,13 @@ test("Windows executor refuses non-Windows hosts and unapproved app names", asyn
   await assert.rejects(() => runner("open-app", "calculator"), /runs on Windows/);
   assert.ok(Object.hasOwn(APP_ACTIONS, "calculator"));
   assert.equal(Object.hasOwn(APP_ACTIONS, "powershell.exe"), false);
+});
+
+test("companion accepts only loopback and private LAN client addresses", () => {
+  assert.equal(isPrivateLanAddress("127.0.0.1"), true);
+  assert.equal(isPrivateLanAddress("::1"), true);
+  assert.equal(isPrivateLanAddress("::ffff:192.168.1.25"), true);
+  assert.equal(isPrivateLanAddress("10.0.0.8"), true);
+  assert.equal(isPrivateLanAddress("172.20.1.4"), true);
+  assert.equal(isPrivateLanAddress("8.8.8.8"), false);
 });
