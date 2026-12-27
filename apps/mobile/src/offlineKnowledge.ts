@@ -151,6 +151,108 @@ const DOCUMENTS: OfflineKnowledgeDocument[] = [
     keywords: ['日本語', '文法', '助詞', 'は', 'が', 'を', 'に', 'で', '敬語', 'ひらがな', 'カタカナ', '漢字', 'Japanese grammar'],
     content: '日本語では、ひらがな、カタカナ、漢字を組み合わせて書きます。文の最後に動詞が来る語順が一般的です。助詞は文中の語の役割を示します。はは話題、がは主語や新しい情報、をは直接目的語を示すことが多いですが、意味は文脈によって変わります。にとでは役割が異なるため、例文全体で判断してください。です・ます形は丁寧な場面で使われ、普通形は親しい相手との会話などでよく使われます。',
   },
+
+  {
+    id: 'biology-en', language: 'en', title: 'Biology: cells, genetics and ecosystems',
+    keywords: ['biology', 'cell', 'cells', 'genetics', 'DNA', 'ecosystem', 'evolution', 'organism', 'life science'],
+    content: 'Biology studies living systems at several scales, from molecules and cells to organisms, populations and ecosystems. Cells are the basic structural and functional units of life; DNA stores hereditary information, and genes influence traits through interactions with the environment. In ecosystems, energy flows through food webs while matter is recycled. Evolution describes changes in heritable characteristics of populations across generations; individuals do not evolve during their lifetimes.',
+  },
+  {
+    id: 'biology-ne', language: 'ne', title: 'जीवविज्ञान: कोष, वंशाणु र पारिस्थितिक प्रणाली',
+    keywords: ['नेपाली', 'जीवविज्ञान', 'कोष', 'कोशिका', 'वंशाणु', 'डीएनए', 'पारिस्थितिकी', 'जीवन'],
+    content: 'जीवविज्ञानले अणु र कोषदेखि जीव, जनसङ्ख्या र पारिस्थितिक प्रणालीसम्मका जीवित संरचनाको अध्ययन गर्छ। कोष जीवनको आधारभूत संरचनात्मक तथा कार्यात्मक एकाइ हो। डीएनएमा वंशानुगत सूचना हुन्छ; गुणहरूमा जीन र वातावरण दुवैको प्रभाव पर्न सक्छ। पारिस्थितिक प्रणालीमा ऊर्जा खाद्य जाल हुँदै प्रवाह हुन्छ र पदार्थ पुनःचक्रित हुन्छ। विकासक्रम पुस्तौँमा जनसङ्ख्याका वंशानुगत विशेषतामा हुने परिवर्तन हो।',
+  },
+  {
+    id: 'biology-hi', language: 'hi', title: 'जीवविज्ञान: कोशिकाएँ, आनुवंशिकी और पारितंत्र',
+    keywords: ['हिंदी', 'जीवविज्ञान', 'कोशिका', 'आनुवंशिकी', 'डीएनए', 'पारितंत्र', 'जीवन'],
+    content: 'जीवविज्ञान अणुओं और कोशिकाओं से लेकर जीवों, आबादियों और पारितंत्रों तक जीवन का अध्ययन है। कोशिका जीवन की मूल संरचनात्मक और क्रियात्मक इकाई है। डीएनए में आनुवंशिक सूचना होती है; किसी गुण पर जीन और पर्यावरण दोनों का प्रभाव हो सकता है। पारितंत्र में ऊर्जा खाद्य-जाल से होकर प्रवाहित होती है और पदार्थ का पुनर्चक्रण होता है। विकासवाद पीढ़ियों में आबादी के वंशानुगत गुणों में बदलाव का वर्णन करता है।',
+  },
+  {
+    id: 'biology-ja', language: 'ja', title: '生物学：細胞・遺伝・生態系',
+    keywords: ['生物学', '細胞', '遺伝', 'DNA', '生態系', '進化', '生命'],
+    content: '生物学は、分子や細胞から生物、集団、生態系まで、生命をさまざまな尺度で研究します。細胞は生命の基本的な構造・機能単位です。DNAは遺伝情報を担い、形質は遺伝子と環境の相互作用の影響を受けます。生態系ではエネルギーが食物網を通って流れ、物質は循環します。進化は世代を超えた集団の遺伝的特徴の変化です。',
+  },
+  {
+    id: 'physics-en', language: 'en', title: 'Physics: motion, forces and energy',
+    keywords: ['physics', 'motion', 'force', 'energy', 'velocity', 'acceleration', 'newton', 'gravity', 'electricity', 'light'],
+    content: 'Physics describes matter, motion, forces and energy using models tested against observation. For constant acceleration, final velocity equals initial velocity plus acceleration multiplied by time; displacement under constant acceleration is initial velocity times time plus one half acceleration times time squared. Newton’s laws relate net force to changes in motion; in the usual constant-mass case, F = ma. Energy can change form and move between systems; always state the system and whether friction or other losses are included.',
+  },
+  {
+    id: 'physics-ne', language: 'ne', title: 'भौतिकशास्त्र: गति, बल र ऊर्जा',
+    keywords: ['नेपाली', 'भौतिकशास्त्र', 'गति', 'बल', 'ऊर्जा', 'वेग', 'त्वरण', 'गुरुत्वाकर्षण', 'प्रकाश'],
+    content: 'भौतिकशास्त्रले पदार्थ, गति, बल र ऊर्जालाई अवलोकनबाट जाँचिने मोडेलद्वारा वर्णन गर्छ। स्थिर त्वरण हुँदा अन्तिम वेग = प्रारम्भिक वेग + त्वरण × समय हुन्छ। न्यूटनको दोस्रो नियमअनुसार स्थिर द्रव्यमानका लागि परिणामी बल F = ma हो। ऊर्जा एक रूपबाट अर्को रूपमा परिवर्तन वा प्रणालीहरूबीच स्थानान्तरण हुन सक्छ। हिसाब गर्दा एकाइ, दिशा र घर्षणजस्ता प्रभाव स्पष्ट राख्नुहोस्।',
+  },
+  {
+    id: 'physics-hi', language: 'hi', title: 'भौतिकी: गति, बल और ऊर्जा',
+    keywords: ['हिंदी', 'भौतिकी', 'गति', 'बल', 'ऊर्जा', 'वेग', 'त्वरण', 'गुरुत्वाकर्षण', 'प्रकाश'],
+    content: 'भौतिकी पदार्थ, गति, बल और ऊर्जा का अध्ययन है; इसके मॉडल अवलोकन और प्रयोग से जाँचे जाते हैं। स्थिर त्वरण में अंतिम वेग = प्रारंभिक वेग + त्वरण × समय। न्यूटन के दूसरे नियम के अनुसार स्थिर द्रव्यमान के लिए परिणामी बल F = ma है। ऊर्जा एक रूप से दूसरे रूप में बदल सकती है या प्रणालियों के बीच स्थानांतरित हो सकती है। गणना में इकाइयों, दिशा और घर्षण जैसे प्रभावों को स्पष्ट रखें।',
+  },
+  {
+    id: 'physics-ja', language: 'ja', title: '物理学：運動・力・エネルギー',
+    keywords: ['物理', '物理学', '運動', '力', 'エネルギー', '速度', '加速度', '重力', '光'],
+    content: '物理学は物質、運動、力、エネルギーを、観察や実験で検証できるモデルを使って説明します。等加速度運動では、速度の変化は加速度と時間の積です。ニュートンの第二法則は、一定質量の場合、合力 F と加速度 a の関係を F = ma と表します。エネルギーは形を変えたり、系の間を移動したりします。計算では単位、向き、摩擦などの条件を明記します。',
+  },
+  {
+    id: 'chemistry-en', language: 'en', title: 'Chemistry: atoms, bonding and reactions',
+    keywords: ['chemistry', 'atoms', 'molecules', 'elements', 'periodic table', 'chemical bond', 'reaction', 'acid', 'base', 'pH'],
+    content: 'Chemistry studies the composition, structure and changes of matter. Atoms contain protons and neutrons in a nucleus with electrons around it; the number of protons defines the element. Chemical bonds involve interactions between electrons, and reactions rearrange atoms rather than creating or destroying them. A balanced chemical equation has the same number of each type of atom on both sides. Acids and bases are described by several models; pH is a logarithmic measure related to hydrogen-ion activity in aqueous solutions.',
+  },
+  {
+    id: 'chemistry-ne', language: 'ne', title: 'रसायनशास्त्र: परमाणु, बन्धन र प्रतिक्रिया',
+    keywords: ['नेपाली', 'रसायनशास्त्र', 'परमाणु', 'अणु', 'तत्व', 'आवर्त सारणी', 'रासायनिक प्रतिक्रिया', 'अम्ल', 'क्षार'],
+    content: 'रसायनशास्त्रले पदार्थको संरचना, बनोट र परिवर्तनको अध्ययन गर्छ। परमाणुको केन्द्रकमा प्रोटोन र न्युट्रोन हुन्छन् र वरिपरि इलेक्ट्रोन हुन्छन्; प्रोटोनको सङ्ख्याले तत्व पहिचान गर्छ। रासायनिक बन्धन इलेक्ट्रोनसँग सम्बन्धित अन्तरक्रियाबाट बन्छ। प्रतिक्रियामा परमाणुहरू नयाँ ढङ्गले संयोजन हुन्छन्, तर सामान्य रासायनिक समीकरणमा प्रत्येक तत्वका परमाणुको कुल सङ्ख्या दुवै पक्षमा बराबर हुनुपर्छ। अम्ल र क्षारको व्याख्या सन्दर्भअनुसार फरक मोडेलबाट गरिन्छ।',
+  },
+  {
+    id: 'chemistry-hi', language: 'hi', title: 'रसायन विज्ञान: परमाणु, बंध और अभिक्रियाएँ',
+    keywords: ['हिंदी', 'रसायन', 'रसायन विज्ञान', 'परमाणु', 'अणु', 'तत्व', 'आवर्त सारणी', 'अभिक्रिया', 'अम्ल', 'क्षार'],
+    content: 'रसायन विज्ञान पदार्थ की संरचना, संघटन और परिवर्तनों का अध्ययन है। परमाणु के नाभिक में प्रोटॉन और न्यूट्रॉन होते हैं तथा उसके आसपास इलेक्ट्रॉन होते हैं; प्रोटॉनों की संख्या तत्व की पहचान करती है। रासायनिक बंध इलेक्ट्रॉनों से जुड़ी अंतःक्रियाओं से बनते हैं। अभिक्रिया में परमाणु नए संयोजन बनाते हैं, इसलिए संतुलित समीकरण में हर तत्व के परमाणुओं की संख्या दोनों ओर समान होती है। अम्ल और क्षार को समझाने के लिए संदर्भ के अनुसार अलग-अलग मॉडल उपयोग किए जाते हैं।',
+  },
+  {
+    id: 'chemistry-ja', language: 'ja', title: '化学：原子・結合・化学反応',
+    keywords: ['化学', '原子', '分子', '元素', '周期表', '化学結合', '反応', '酸', '塩基'],
+    content: '化学は物質の組成、構造、変化を研究します。原子の原子核には陽子と中性子があり、その周囲に電子があります。陽子の数が元素を決めます。化学結合は電子に関係する相互作用によって生じ、化学反応では原子の組み合わせが変わります。化学反応式を正しく平衡化すると、各元素の原子数は左右で等しくなります。',
+  },
+  {
+    id: 'computing-en', language: 'en', title: 'Computer science: algorithms and data',
+    keywords: ['computer science', 'programming', 'algorithm', 'data structure', 'variable', 'loop', 'function', 'debugging', 'software', 'computing'],
+    content: 'Computer science studies computation, information and the design of reliable systems. An algorithm is a finite, precise sequence of steps for solving a class of problems. Data structures organize information so operations such as lookup, insertion and deletion can be performed efficiently. When debugging, reproduce the problem, isolate the smallest failing case, inspect assumptions and inputs, change one thing at a time, and add a regression test. Consider correctness, security, accessibility and resource use—not only speed.',
+  },
+  {
+    id: 'computing-ne', language: 'ne', title: 'कम्प्युटर विज्ञान: एल्गोरिदम र डेटा',
+    keywords: ['नेपाली', 'कम्प्युटर विज्ञान', 'प्रोग्रामिङ', 'एल्गोरिदम', 'डेटा संरचना', 'चल', 'लूप', 'फङ्सन', 'डिबगिङ'],
+    content: 'कम्प्युटर विज्ञानले गणना, सूचना र भरपर्दो प्रणालीको डिजाइन अध्ययन गर्छ। एल्गोरिदम कुनै प्रकारको समस्या समाधान गर्नका लागि दिइएका सीमित र स्पष्ट चरणहरूको क्रम हो। डेटा संरचनाले सूचनालाई व्यवस्थित गर्छ, ताकि खोज्ने, थप्ने र हटाउने काम प्रभावकारी होस्। त्रुटि खोज्दा समस्या दोहोर्‍याउनुहोस्, सानो असफल उदाहरण छुट्याउनुहोस्, इनपुट र मान्यताहरू जाँच्नुहोस् र सुधारपछि पुनः परीक्षण थप्नुहोस्। सुरक्षा, पहुँचयोग्यता र स्रोतको प्रयोग पनि विचार गर्नुहोस्।',
+  },
+  {
+    id: 'computing-hi', language: 'hi', title: 'कंप्यूटर विज्ञान: एल्गोरिदम और डेटा',
+    keywords: ['हिंदी', 'कंप्यूटर विज्ञान', 'प्रोग्रामिंग', 'एल्गोरिदम', 'डेटा संरचना', 'चर', 'लूप', 'फंक्शन', 'डिबगिंग'],
+    content: 'कंप्यूटर विज्ञान गणना, सूचना और भरोसेमंद प्रणालियों के निर्माण का अध्ययन है। एल्गोरिदम किसी प्रकार की समस्या हल करने के लिए सीमित और स्पष्ट चरणों का क्रम है। डेटा संरचनाएँ जानकारी को इस तरह व्यवस्थित करती हैं कि खोज, जोड़ना और हटाना कुशल हो सके। त्रुटि खोजते समय समस्या को दोहराएँ, सबसे छोटा असफल उदाहरण बनाएँ, इनपुट और मान्यताओं की जाँच करें और सुधार के बाद regression test जोड़ें। सुरक्षा, पहुँच और संसाधनों के उपयोग पर भी ध्यान दें।',
+  },
+  {
+    id: 'computing-ja', language: 'ja', title: 'コンピューター科学：アルゴリズムとデータ',
+    keywords: ['コンピューター', '計算機科学', 'プログラミング', 'アルゴリズム', 'データ構造', '変数', 'ループ', '関数', 'デバッグ'],
+    content: 'コンピューター科学は計算、情報、信頼できるシステムの設計を研究します。アルゴリズムは、ある種類の問題を解くための有限で明確な手順です。データ構造は情報を整理し、検索、追加、削除などを効率よく行えるようにします。デバッグでは問題を再現し、最小の失敗例を作り、入力と前提を調べ、修正後に回帰テストを追加します。速度だけでなく、安全性、アクセシビリティ、資源の使用量も考慮します。',
+  },
+  {
+    id: 'critical-thinking-en', language: 'en', title: 'Critical thinking, evidence and logical fallacies',
+    keywords: ['critical thinking', 'logic', 'evidence', 'bias', 'fallacy', 'argument', 'reasoning', 'correlation', 'causation'],
+    content: 'Critical thinking means examining claims, reasons and evidence before accepting a conclusion. Separate observations from interpretations, check whether sources are reliable and current, and ask what evidence could change your mind. Correlation alone does not establish causation; consider confounders, alternative explanations and the direction of cause. Common reasoning errors include personal attacks, false dilemmas, hasty generalizations and appeals to popularity. A strong argument states its assumptions and acknowledges meaningful uncertainty.',
+  },
+  {
+    id: 'critical-thinking-ne', language: 'ne', title: 'आलोचनात्मक सोच, प्रमाण र तर्कदोष',
+    keywords: ['नेपाली', 'आलोचनात्मक सोच', 'तर्क', 'प्रमाण', 'पूर्वाग्रह', 'तर्कदोष', 'कारण', 'सम्बन्ध'],
+    content: 'आलोचनात्मक सोच भनेको निष्कर्ष स्वीकार गर्नुअघि दाबी, कारण र प्रमाण जाँच्ने प्रक्रिया हो। अवलोकन र व्याख्यालाई अलग राख्नुहोस्, स्रोत भरपर्दो र अद्यावधिक छ कि छैन जाँच्नुहोस्, र आफ्नो धारणा बदल्न सक्ने प्रमाण के हुन सक्छ भनेर सोध्नुहोस्। दुई कुरा सँगसँगै देखिनु मात्रले एउटाले अर्कोलाई कारण बनाएको प्रमाणित गर्दैन। वैकल्पिक व्याख्या, लुकेका प्रभाव र मान्यताहरू विचार गर्नुहोस्। राम्रो तर्कले आफ्ना मान्यता र अनिश्चितता स्पष्ट गर्छ।',
+  },
+  {
+    id: 'critical-thinking-hi', language: 'hi', title: 'आलोचनात्मक सोच, प्रमाण और तर्क-दोष',
+    keywords: ['हिंदी', 'आलोचनात्मक सोच', 'तर्क', 'प्रमाण', 'पूर्वाग्रह', 'तर्क दोष', 'कारण', 'संबंध'],
+    content: 'आलोचनात्मक सोच का अर्थ निष्कर्ष स्वीकार करने से पहले दावों, कारणों और प्रमाणों की जाँच करना है। अवलोकन और व्याख्या को अलग रखें, स्रोत की विश्वसनीयता और नवीनता जाँचें, और पूछें कि कौन-सा प्रमाण आपकी राय बदल सकता है। केवल सहसंबंध से कारण सिद्ध नहीं होता; अन्य संभावित कारणों और छिपे प्रभावों पर विचार करें। अच्छे तर्क में अपनी मान्यताएँ और अनिश्चितताएँ स्पष्ट होती हैं।',
+  },
+  {
+    id: 'critical-thinking-ja', language: 'ja', title: '批判的思考・証拠・論理の誤り',
+    keywords: ['批判的思考', '論理', '証拠', '偏り', '誤謬', '議論', '推論', '相関', '因果関係'],
+    content: '批判的思考とは、結論を受け入れる前に主張、理由、証拠を検討することです。観察と解釈を分け、情報源の信頼性や新しさを確認し、どのような証拠があれば考えを変えるかを問いましょう。相関関係だけでは因果関係は証明されません。交絡要因や別の説明を検討し、議論の前提と不確実性を明示します。',
+  },
+
 ];
 
 function tokenize(value: string): string[] {
