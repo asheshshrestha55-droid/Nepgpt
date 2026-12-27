@@ -1,26 +1,38 @@
 # NepGPT Windows Companion (experimental)
 
-This is the first local-PC bridge for NepGPT. It is designed for Windows 10/11 and uses only Node.js built-ins.
+This lightweight Windows 10/11 companion lets the NepGPT Android app send a small, allowlisted set of commands to your PC over a trusted local Wi-Fi network. It uses Node.js built-ins and has no paid API or cloud dependency.
 
-## What it can do in this first pass
+## Requirements
 
-- Open the approved apps: Calculator, Notepad, File Explorer, Windows Settings, Edge, Chrome, and the default browser.
-- Control system volume and media playback keys.
-- Lock the PC.
-
-It deliberately does not expose arbitrary PowerShell, shell commands, file deletion, credential access, unattended shutdown, or remote desktop. The app list and actions are fixed in `pc-agent.mjs`.
+- Windows 10/11
+- Node.js 20 or newer
+- Phone and PC on the same trusted private Wi-Fi/LAN
 
 ## Start it
 
-1. Install Node.js 20 or newer on the Windows PC.
-2. Download this repository and open PowerShell in `apps/desktop`.
+1. Install Node.js 20 or newer on your PC.
+2. Download the NepGPT repository and open PowerShell in `apps/desktop`.
 3. Run `npm start`.
-4. Keep the terminal open. It prints a one-use six-digit pairing code and local network addresses.
+4. Keep the PowerShell window open. It prints the PC's local address and a one-use six-digit pairing code.
+5. In NepGPT Android, open the sidebar, choose **Connect Windows PC**, enter the address and PIN, and pair.
 
-The phone and PC must be on the same trusted private Wi-Fi network. The companion currently exposes an HTTP endpoint on port 8765. **Do not port-forward it, expose it to the internet, or use it on public/untrusted Wi-Fi.** The one-time PIN and session token are an initial pairing safeguard, not a replacement for encrypted transport. A later production pairing flow should add TLS and device revocation before broad release.
+The phone stores the session token in Android SecureStore. Restarting the companion creates a new PIN and invalidates the previous session. The phone and PC must remain on the same trusted private network.
 
-## Current integration status
+## Supported PC commands
 
-The Windows companion service and its automated API/security tests are the first implementation step. The NepGPT Android app does not yet have the pairing screen or command transport wired to this service; this branch must not be described as ready for end-user PC control until that app integration is completed and tested.
+- Open Calculator, Notepad, File Explorer, Edge, Chrome, Windows Settings, or the default browser
+- Increase/decrease/mute system volume
+- Play/pause, next track, previous track
+- Lock the PC
 
-PS4 is separate: Sony's Remote Play can stream and let a player use a supported controller, but it does not expose a general public API for NepGPT to send arbitrary PS4 commands. This companion does not bypass PlayStation account, console, or game security.
+Example voice commands include “open Chrome on my PC”, “volume up on my PC”, “pause music on my PC”, and “lock my PC”. The parser also includes initial Nepali, Hindi, and Japanese patterns; recognition depends on the installed device speech language packs.
+
+## Security limits
+
+The companion uses a one-time PIN, bearer-token authentication, request limits, and a strict allowlist. It does not accept arbitrary shell commands, delete files, access credentials, shut down the PC, or provide remote desktop.
+
+**Important:** the current local companion uses HTTP, not TLS. Use it only on a trusted home network. Do not use public Wi-Fi, configure router port forwarding, or expose port 8765 to the internet. TLS and device revocation are needed before broad public release. Stop the companion with Ctrl+C when finished.
+
+## Free automated tests
+
+Run `npm test` in this folder. GitHub Actions also runs the companion API tests. No API keys, paid credits, or third-party Node dependencies are required.
