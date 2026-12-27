@@ -157,7 +157,7 @@ function tokenizeLinearExpression(source: string): string[] | null {
   return tokens;
 }
 
-function solveLinearEquationLine(line: string): { variable: string; value: number; equation: string } | null {
+function solveLinearEquationLine(line: string): { variable: string; value: number; equation: string; left: LinearValue; right: LinearValue; coefficient: number; constant: number } | null {
   const equalAt = line.indexOf('=');
   if (equalAt < 0 || line.indexOf('=', equalAt + 1) >= 0) return null;
   const leftSource = line.slice(0, equalAt).replace(/^[^0-9xX()+\-*/.]*/, '').trim();
@@ -224,26 +224,49 @@ function solveLinearEquationLine(line: string): { variable: string; value: numbe
     if (Math.abs(coefficient) < 1e-12) return null;
     const value = constant / coefficient;
     if (!Number.isFinite(value)) return null;
-    return { variable: 'x', value: Math.abs(value) < 1e-10 ? 0 : Number(value.toFixed(8)), equation: leftSource + ' = ' + rightSource };
+    return { variable: 'x', value: Math.abs(value) < 1e-10 ? 0 : Number(value.toFixed(8)), equation: leftSource + ' = ' + rightSource, left, right, coefficient, constant };
   } catch {
     return null;
   }
 }
 
-export function solveOfflineLinearEquations(question: string): string | null {
-  const normalized = normalizeMathText(question);
-  const solutions = normalized.split(/\r?\n/)
-    .map(solveLinearEquationLine)
-    .filter((item): item is { variable: string; value: number; equation: string } => item !== null)
-    .slice(0, 4);
-  if (!solutions.length) return null;
-  return 'Solved locally — no internet, model download, or AI credits needed:\n\n' +
-    solutions.map((item, index) =>
-      (index + 1) + '. ' + item.equation + '\n   Move constants to one side and collect x terms: x = ' + item.value
-    ).join('\n\n') +
-    '\n\nThis offline algebra solver supports linear equations in one variable. It does not guess answers for nonlinear or ambiguous equations.';
+function formatLinearSide(value: LinearValue): string {
+  const coefficient = Math.abs(value.coefficient) < 1e-10 ? 0 : Number(value.coefficient.toFixed(8));
+  const constant = Math.abs(value.constant) < 1e-10 ? 0 : Number(value.constant.toFixed(8));
+  const parts: string[] = [];
+  if (coefficient !== 0) {
+    const magnitude = Math.abs(coefficient);
+    parts.push((coefficient < 0 ? '-' : '') + (magnitude === 1 ? '' : magnitude) + 'x');
+  }
+  if (constant !== 0) {
+    const sign = constant < 0 ? '-' : '+';
+    parts.push((parts.length ? ' ' + sign + ' ' : constant < 0 ? '-' : '') + Math.abs(constant));
+  }
+  return parts.join('') || '0';
 }
 
+function formatNumber(value: number): string {
+  return String(Math.abs(value) < 1e-10 ? 0 : Number(value.toFixed(8)));
+}
+
+export function solveOfflineLinearEquations(question: string): string | null {
+  const normalized = normalizeMathText(question);
+  const solutions = normalized.split(/\\r?\\n/)
+    .map(solveLinearEquationLine)
+    .filter((item): item is NonNullable<ReturnType<typeof solveLinearEquationLine>> => item !== null)
+    .slice(0, 4);
+  if (!solutions.length) return null;
+  return 'Solved locally — no internet, model download, or AI credits needed:\\n\\n' +
+    solutions.map((item, index) => {
+      const simplified = formatLinearSide(item.left) + ' = ' + formatLinearSide(item.right);
+      const collected = formatNumber(item.coefficient) + 'x = ' + formatNumber(item.constant);
+      return (index + 1) + '. ' + item.equation +
+        '\\n   Step 1 — simplify both sides: ' + simplified +
+        '\\n   Step 2 — collect x terms and constants: ' + collected +
+        '\\n   Step 3 — divide by ' + formatNumber(item.coefficient) + ': x = ' + item.value;
+    }).join('\\n\\n') +
+    '\\n\\nThis offline algebra solver supports linear equations in one variable. It does not guess answers for nonlinear or ambiguous equations.';
+}
 export function solveOfflinePhotoQuestion(recognizedText: string): string {
   const text = recognizedText.trim();
   if (!text) {
