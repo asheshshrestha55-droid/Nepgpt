@@ -111,9 +111,55 @@ function extractPercentageAnswers(normalized: string): Array<{ expression: strin
   }
   return answers;
 }
+function extractLinearEquationAnswers(text: string): Array<{ expression: string; answer: number; position: number }> {
+  const answers: Array<{ expression: string; answer: number; position: number }> = [];
+  const equationPattern = /(?:^|[^A-Za-z])([0-9xX().+\\-*/^ \\t]+=[0-9xX().+\\-*/^ \\t]+)(?=$|[^A-Za-z])/g;
+
+  function evaluateAt(expression: string, value: number): number | null {
+    // Accept conventional implicit multiplication such as 2x and x(3 + 1).
+    const explicit = expression
+      .replace(/([0-9)])\\s*[xX]/g, '$1*x')
+      .replace(/[xX]\\s*([0-9(])/g, 'x*$1')
+      .replace(/[xX]/g, String(value));
+    return evaluateArithmetic(explicit);
+  }
+
+  for (const line of text.split(/\\r?\\n/)) {
+    for (const match of line.matchAll(equationPattern)) {
+      const expression = match[1].trim();
+      const sides = expression.split('=');
+      if (sides.length !== 2 || !/[xX]/.test(expression)) continue;
+      const [left, right] = sides.map((side) => side.trim());
+      const leftValues = [0, 1, 2, 3].map((value) => evaluateAt(left, value));
+      const rightValues = [0, 1, 2, 3].map((value) => evaluateAt(right, value));
+      if (leftValues.some((value) => value === null) || rightValues.some((value) => value === null)) continue;
+
+      const l = leftValues as number[];
+      const r = rightValues as number[];
+      const leftSlope = l[1] - l[0];
+      const rightSlope = r[1] - r[0];
+      const linearTolerance = 1e-7;
+      const leftIsLinear = [2, 3].every((point) => Math.abs(l[point] - (l[0] + leftSlope * point)) < linearTolerance);
+      const rightIsLinear = [2, 3].every((point) => Math.abs(r[point] - (r[0] + rightSlope * point)) < linearTolerance);
+      if (!leftIsLinear || !rightIsLinear) continue;
+
+      const coefficient = leftSlope - rightSlope;
+      if (Math.abs(coefficient) < linearTolerance) continue;
+      const answer = (r[0] - l[0]) / coefficient;
+      if (!Number.isFinite(answer)) continue;
+      answers.push({
+        expression,
+        answer: Math.abs(answer) < 1e-10 ? 0 : Number(answer.toFixed(8)),
+        position: line.indexOf(expression),
+      });
+    }
+  }
+  return answers;
+}
+
 export function extractArithmeticAnswers(text: string): Array<{ expression: string; answer: number }> {
   const normalized = normalizeMathText(text);
-  const indexedAnswers = extractPercentageAnswers(normalized);
+  const indexedAnswers = [\n    ...extractLinearEquationAnswers(normalized),\n    ...extractPercentageAnswers(normalized),\n  ];
   const seen = new Set(indexedAnswers.map(({ expression }) => expression));
   const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
   const percentageExpressionPattern = /[\d.()]+[ \t]*%[ \t]*[*/][ \t]*[\d.()]+/g;
