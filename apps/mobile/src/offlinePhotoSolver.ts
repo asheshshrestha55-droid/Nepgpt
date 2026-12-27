@@ -124,6 +124,7 @@ function extractLinearEquationAnswers(text: string): Array<{ expression: string;
     return evaluateArithmetic(explicit);
   }
 
+  let lineOffset = 0;
   for (const line of text.split(/\r?\n/)) {
     for (const match of line.matchAll(equationPattern)) {
       const expression = match[1].trim();
@@ -155,9 +156,10 @@ function extractLinearEquationAnswers(text: string): Array<{ expression: string;
       answers.push({
         expression,
         answer: Math.abs(answer) < 1e-10 ? 0 : Number(answer.toFixed(8)),
-        position: line.indexOf(expression),
+        position: lineOffset + line.indexOf(expression),
       });
     }
+    lineOffset += line.length + 1;
   }
   return answers;
 }
@@ -169,11 +171,14 @@ export function extractArithmeticAnswers(text: string): Array<{ expression: stri
     ...extractPercentageAnswers(normalized),
   ];
   const seen = new Set(indexedAnswers.map(({ expression }) => expression));
+  const equationFreeText = normalized.split(/\r?\n/).map((line) =>
+    line.replace(/(?:^|[^A-Za-z])([0-9xX().+\-*/^ \t]+=[0-9xX().+\-*/^ \t]+)(?=$|[^A-Za-z])/g, (match) => ' '.repeat(match.length))
+  ).join('\n');
   const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
   const percentageExpressionPattern = /[\d.()]+[ \t]*%[ \t]*[*/][ \t]*[\d.()]+/g;
   let lineOffset = 0;
 
-  for (const line of normalized.split(/\r?\n/)) {
+  for (const line of equationFreeText.split(/\r?\n/)) {
     const matches = [
       ...line.matchAll(pattern),
       ...line.matchAll(percentageExpressionPattern),
