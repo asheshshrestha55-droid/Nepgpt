@@ -111,15 +111,74 @@ function extractPercentageAnswers(normalized: string): Array<{ expression: strin
   }
   return answers;
 }
+function extractLinearEquationAnswers(text: string): Array<{ expression: string; answer: number; position: number }> {
+  const answers: Array<{ expression: string; answer: number; position: number }> = [];
+  const equationPattern = /(?:^|[^A-Za-z])([0-9xX().+\-*/^ \t]+=[0-9xX().+\-*/^ \t]+)(?=$|[^A-Za-z])/g;
+
+  function evaluateAt(expression: string, value: number): number | null {
+    // Accept conventional implicit multiplication such as 2x and x(3 + 1).
+    const explicit = expression
+      .replace(/([0-9)])\s*[xX]/g, '$1*x')
+      .replace(/[xX]\s*([0-9(])/g, 'x*$1')
+      .replace(/[xX]/g, String(value));
+    return evaluateArithmetic(explicit);
+  }
+
+  let lineOffset = 0;
+  for (const line of text.split(/\r?\n/)) {
+    for (const match of line.matchAll(equationPattern)) {
+      const expression = match[1].trim();
+      const sides = expression.split('=');
+      if (sides.length !== 2 || !/[xX]/.test(expression)) continue;
+      const [left, right] = sides.map((side) => side.trim());
+      // Start at x=1 so valid linear forms such as x/2 are supported.
+      // Sampling five points also rejects common nonlinear expressions.
+      const samplePoints = [1, 2, 3, 4, 5];
+      const leftValues = samplePoints.map((value) => evaluateAt(left, value));
+      const rightValues = samplePoints.map((value) => evaluateAt(right, value));
+      if (leftValues.some((value) => value === null) || rightValues.some((value) => value === null)) continue;
+
+      const l = leftValues as number[];
+      const r = rightValues as number[];
+      const leftSlope = l[1] - l[0];
+      const rightSlope = r[1] - r[0];
+      const leftIntercept = l[0] - leftSlope;
+      const rightIntercept = r[0] - rightSlope;
+      const linearTolerance = 1e-7;
+      const leftIsLinear = [2, 3, 4].every((index) => Math.abs(l[index] - (leftIntercept + leftSlope * (index + 1))) < linearTolerance);
+      const rightIsLinear = [2, 3, 4].every((index) => Math.abs(r[index] - (rightIntercept + rightSlope * (index + 1))) < linearTolerance);
+      if (!leftIsLinear || !rightIsLinear) continue;
+
+      const coefficient = leftSlope - rightSlope;
+      if (Math.abs(coefficient) < linearTolerance) continue;
+      const answer = (rightIntercept - leftIntercept) / coefficient;
+      if (!Number.isFinite(answer)) continue;
+      answers.push({
+        expression,
+        answer: Math.abs(answer) < 1e-10 ? 0 : Number(answer.toFixed(8)),
+        position: lineOffset + line.indexOf(expression),
+      });
+    }
+    lineOffset += line.length + 1;
+  }
+  return answers;
+}
+
 export function extractArithmeticAnswers(text: string): Array<{ expression: string; answer: number }> {
   const normalized = normalizeMathText(text);
-  const indexedAnswers = extractPercentageAnswers(normalized);
+  const indexedAnswers = [
+    ...extractLinearEquationAnswers(normalized),
+    ...extractPercentageAnswers(normalized),
+  ];
   const seen = new Set(indexedAnswers.map(({ expression }) => expression));
+  const equationFreeText = normalized.split(/\r?\n/).map((line) =>
+    line.replace(/(?:^|[^A-Za-z])([0-9xX().+\-*/^ \t]+=[0-9xX().+\-*/^ \t]+)(?=$|[^A-Za-z])/g, (match) => ' '.repeat(match.length))
+  ).join('\n');
   const pattern = /[\d.()\s]+(?:[+\-*/^][\d.()\s]+)+/g;
   const percentageExpressionPattern = /[\d.()]+[ \t]*%[ \t]*[*/][ \t]*[\d.()]+/g;
   let lineOffset = 0;
 
-  for (const line of normalized.split(/\r?\n/)) {
+  for (const line of equationFreeText.split(/\r?\n/)) {
     const matches = [
       ...line.matchAll(pattern),
       ...line.matchAll(percentageExpressionPattern),
